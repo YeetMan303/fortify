@@ -386,6 +386,7 @@ function menuHtml() {
       <label class="toggle">Day & night <input type="checkbox" data-set="daynight" ${UI.dayNight ? 'checked' : ''}></label>
       <label class="toggle">Peaceful events (merchants, droughts...) <input type="checkbox" data-set="events" ${SIM.settings.events ? 'checked' : ''}></label>
       <label class="toggle">Builders repair worn buildings automatically (uses materials) <input type="checkbox" data-set="autorepair" ${SIM.settings.autoRepair ? 'checked' : ''}></label>
+      <label class="toggle">Advisor (Aldous and his book) <input type="checkbox" data-set="advisor" ${advisorOff() ? '' : 'checked'}></label>
       <label class="toggle">Creative mode (free & instant building) <input type="checkbox" data-set="creative" ${SIM.settings.creative ? 'checked' : ''}></label>
     </div></div>`;
 }
@@ -475,9 +476,20 @@ function bindUI(actions) {
     if (s === 'daynight') UI.dayNight = e.target.checked;
     if (s === 'events') SIM.settings.events = e.target.checked;
     if (s === 'autorepair') SIM.settings.autoRepair = e.target.checked;
+    if (s === 'advisor') setAdvisorOff(!e.target.checked);
     if (s === 'creative') { SIM.settings.creative = e.target.checked; buildCards(); }
     localStorage.setItem('fortify_prefs', JSON.stringify({ sound: AUDIO.on, music: AUDIO.music, dayNight: UI.dayNight }));
   });
+  // the arrow tab drops the build console out of the way, and brings it back
+  const dropBar = (down) => {
+    const bar = $('#bottom'); bar.classList.toggle('dropped', down);
+    const t = $('#bar-toggle'); t.textContent = down ? '▲' : '▼'; t.title = down ? 'Show the build menu (Tab)' : 'Hide the build menu (Tab)';
+    try { localStorage.setItem('fortify_bar_down', down ? '1' : '0'); } catch (e) { }
+    setTimeout(renderAdvisor, 300);
+  };
+  UI.dropBar = dropBar;
+  $('#bar-toggle').addEventListener('click', () => { playSound('click'); dropBar(!$('#bottom').classList.contains('dropped')); });
+  try { if (localStorage.getItem('fortify_bar_down') === '1') dropBar(true); } catch (e) { }
   $('#t-demolish').addEventListener('click', () => { playSound('click'); setTool(UI.tool && UI.tool.demolish ? null : { demolish: true }); });
   $('#t-home').addEventListener('click', () => { playSound('click'); centerOn(SIM.keep.x + 3, SIM.keep.y + 5); });
 }

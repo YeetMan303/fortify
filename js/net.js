@@ -73,6 +73,17 @@ function netLeave() {
   NET.on = false; NET.connected = false; NET.conn = null; NET.peer = null; NET.units = [];
   netStatus();
 }
+// pause and game speed are shared: whoever changes them changes them for both
+function netSpeed() { send({ t: 'speed', paused: !!SIM.paused, speed: SIM.speed }); }
+function onSpeed(m, quiet) {
+  if (SIM.over) return;
+  const was = [SIM.paused, SIM.speed];
+  SIM.paused = !!m.paused; if (m.speed > 0) SIM.speed = m.speed;
+  if (typeof updateTopbar === 'function') updateTopbar();
+  if (quiet || (was[0] === SIM.paused && was[1] === SIM.speed)) return;
+  const who = NET.other || 'The other lord';
+  toast(SIM.paused ? `${who} paused the game.` : was[0] ? `${who} resumed the game.` : `${who} set the speed to ${SIM.speed === 4 ? 'fastest' : SIM.speed === 2 ? 'fast' : 'normal'}.`);
+}
 function send(m) { if (NET.conn && NET.connected) try { NET.conn.send(m); } catch (e) { } }
 
 // ---------- what we tell the other side ----------
@@ -84,7 +95,7 @@ function myBuildings() {
 }
 function sendHello() {
   send({ t: 'hello', v: 1, name: NET.name, seed: W.seed, climate: W.climate, slot: NET.slot, newcomer: NET.role === 'guest' && NET.fresh,
-    blds: myBuildings(), cuts: SIM.cutLog || [], paints: SIM.paintLog || [], king: SIM.king && SIM.king.name });
+    blds: myBuildings(), cuts: SIM.cutLog || [], paints: SIM.paintLog || [], king: SIM.king && SIM.king.name, paused: !!SIM.paused, speed: SIM.speed });
 }
 function workerTunic(w) {
   const jt = jobType(w);
@@ -131,6 +142,7 @@ function onMsg(m) {
     case 'cuts': return applyCuts(m.cuts);
     case 'paints': return applyPaints(m.paints);
     case 'trade': return incomingTrade(m);
+    case 'speed': return onSpeed(m);
     case 'chat': notify(`${NET.other}: ${String(m.text).slice(0, 160)}`, 'info'); return;
     case 'full': toast('That realm already has two lords.', 'warn'); netLeave(); return;
     case 'bye': onDrop(); return;
@@ -145,6 +157,8 @@ function onHello(m) {
     afterWorldChange(); closeTitle(); advisorStart(true);
     sendHello();
   }
+  // the guest takes the host's pace when they meet
+  if (NET.role === 'guest') onSpeed(m, true);
   prepSite(NET_SITES[1 - NET.slot]);
   applyCuts(m.cuts || []); applyPaints(m.paints || []);
   applyForeign(m.blds || []);
@@ -317,13 +331,15 @@ function netLoad(o) {
 function netStatus() {
   let el = $('#net-chip');
   if (!el) {
-    el = document.createElement('div'); el.id = 'net-chip'; document.body.appendChild(el);
+    el = document.createElement('div'); el.id = 'net-chip';
+    // it sits in the top bar, just before the date and speed controls (which are shared too)
+    const clock = $('#clock'); if (clock) clock.parentNode.insertBefore(el, clock); else document.body.appendChild(el);
     el.addEventListener('click', (e) => { const a = e.target.dataset.n; if (a === 'trade') openTrade(); else if (a === 'code') { navigator.clipboard && navigator.clipboard.writeText(NET.code); toast('Realm code copied: ' + NET.code); } });
   }
   if (!NET.on) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const who = NET.connected ? `<span class="dot on"></span>Riding with <b>${esc(NET.other || '…')}</b>` : `<span class="dot"></span>${esc(NET.status || (NET.role === 'host' ? 'Waiting for your companion to join' : 'Looking for the realm…'))}`;
-  el.innerHTML = `${who}<button data-n="code" title="Click to copy">Code: <b>${NET.code}</b></button>${NET.connected ? '<button data-n="trade">Send goods</button>' : ''}`;
+  el.innerHTML = `<span>${who}</span><div><button data-n="code" title="Click to copy">Code: <b>${NET.code}</b></button>${NET.connected ? '<button data-n="trade">Send goods</button>' : ''}</div>`;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function openNetMenu() {

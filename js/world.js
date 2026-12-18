@@ -104,7 +104,7 @@ function genWorld(seed, climate, sites) {
     const f = fbm(x / S * 0.09, y / S * 0.09, s + 55, 4);
     if (f > 0.62 && t === T.SAND) { W.terr[i] = t = T.DIRT; }
     let p = (f > 0.56 ? 0.72 : f > 0.5 ? 0.25 : 0.025) / 4;
-    if (d < CLEAR_R) p = d > CLEAR_R - 10 ? p * 0.35 : 0.0016;
+    if (d < CLEAR_R) p = d > CLEAR_R - 10 ? p * 0.35 : 0.005;
     if (t === T.MEADOW) p *= 0.25;
     if (t === T.SAND) p *= 0.6;
     if (rand() < p) addTree(x, y, f > 0.6 ? 'conifer' : (rand() < 0.5 ? 'conifer' : 'oak'));
@@ -117,6 +117,17 @@ function genWorld(seed, climate, sites) {
       if (t === T.SAND) W.terr[idx(x, y)] = T.DIRT;
       if ((t === T.GRASS || t === T.DIRT || t === T.SAND) && !W.tree[idx(x, y)] && rand() < 0.18) addTree(x, y, rand() < 0.6 ? 'conifer' : 'oak');
     } }
+  // groves close to each castle, so the first woodcutters have trees on their doorstep
+  for (const q of SITES) for (let fk = 0; fk < 6; fk++) {
+    const a = fk * 1.047 + rr(-0.35, 0.35), d = rr(25, 46), px = q[0] + Math.cos(a) * d, py = q[1] + Math.sin(a) * d, R = rr(5, 8);
+    if (Math.abs(py - (q[1] + 14)) < R + 2 && px < q[0]) continue; // keep clear of the road in
+    for (let y = Math.floor(py - R); y <= py + R; y++) for (let x = Math.floor(px - R); x <= px + R; x++) {
+      if (!inMap(x, y)) continue;
+      const dd = dist(x, y, px, py); if (dd > R || dSite(x, y) < 22) continue;
+      const i = idx(x, y), t = W.terr[i];
+      if ((t === T.GRASS || t === T.DIRT || t === T.MEADOW) && !W.tree[i] && rand() < 0.26 * (1 - dd / R * 0.5)) addTree(x, y, rand() < 0.45 ? 'conifer' : 'oak');
+    }
+  }
   // boulders on rock
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const t = W.terr[idx(x, y)];

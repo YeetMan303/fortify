@@ -89,15 +89,20 @@ function advisorInit() {
   el.innerHTML = `<div id="adv-bubble" class="panel"><div id="adv-title"></div><div id="adv-text"></div><div id="adv-btns"></div></div>
     <button id="adv-face" title="Your advisor (click for counsel)"><img alt="Advisor"></button>`;
   document.body.appendChild(el);
+  // Aldous sits in the bottom console, beside Demolish and Keep; his speech bubble rises above it
+  const dock = $('#adv-dock'); if (dock) dock.appendChild($('#adv-face'));
   $('#adv-face img').src = advisorPortrait();
   $('#adv-face').addEventListener('click', () => { playSound('click'); if (ADV.open && ADV.done) { ADV.open = false; renderAdvisor(); } else { ADV.open = true; if (ADV.done) advisorTip(); renderAdvisor(); } });
   $('#adv-btns').addEventListener('click', (e) => {
     const a = e.target.dataset.a; if (!a) return; playSound('click');
     if (a === 'next') advanceTutorial();
-    else if (a === 'skip') { ADV.done = true; ADV.open = false; localStorage.setItem('fortify_tut_done', '1'); renderAdvisor(); }
+    else if (a === 'skip') { ADV.done = true; ADV.open = false; localStorage.setItem('fortify_tut_done', '1'); setAdvisorOff(true); toast('Aldous bows out. You can call him back from the Menu.'); }
     else if (a === 'close') { ADV.open = false; renderAdvisor(); }
   });
 }
+// skipping the tutorial sends the advisor away entirely; the Menu can bring him back
+function advisorOff() { try { return localStorage.getItem('fortify_adv_off') === '1'; } catch (e) { return false; } }
+function setAdvisorOff(off) { try { localStorage.setItem('fortify_adv_off', off ? '1' : '0'); } catch (e) { } if (!off) { ADV.done = true; ADV.open = false; } renderAdvisor(); }
 function advisorStart(isNew) {
   advisorInit();
   ADV.done = !isNew || localStorage.getItem('fortify_tut_done') === '1';
@@ -111,6 +116,7 @@ function advanceTutorial() {
   ADV.step++; ADV.open = true; playSound('chime'); renderAdvisor();
 }
 function advisorSay(id, text, quiet) {
+  if (advisorOff()) return;
   ADV.text = text; ADV.textId = id; ADV.lastSay = SIM.t; ADV.open = true;
   if (!quiet) { const el = $('#adv-face'); if (el) { el.classList.remove('talk'); void el.offsetWidth; el.classList.add('talk'); } }
   // a recorded line plays if one has been added under this id (none are recorded yet)
@@ -120,7 +126,10 @@ function advisorSay(id, text, quiet) {
 function advisorTip() { advisorSay('tip', IDLE_TIPS[ADV.tipI++ % IDLE_TIPS.length], true); }
 function renderAdvisor() {
   const el = $('#advisor'); if (!el) return;
-  el.classList.toggle('hidden', UI.titleOpen);
+  el.classList.toggle('hidden', UI.titleOpen || advisorOff());
+  const dock = $('#adv-dock'); if (dock) dock.classList.toggle('hidden', advisorOff());
+  const bar = $('#bottom'); if (bar) el.style.bottom = (bar.classList.contains('dropped') ? 34 : bar.offsetHeight + 12) + 'px';
+  if (advisorOff()) { document.querySelectorAll('.card.tut-glow,#cats button.tut-glow').forEach(n => n.classList.remove('tut-glow')); return; }
   const b = $('#adv-bubble');
   document.querySelectorAll('.card.tut-glow,#cats button.tut-glow').forEach(n => n.classList.remove('tut-glow'));
   if (!ADV.open) { b.classList.add('hidden'); return; }
@@ -139,7 +148,7 @@ function renderAdvisor() {
 }
 let _advT = 0;
 function advisorTick(dt) {
-  if (!$('#advisor') || UI.titleOpen) return;
+  if (!$('#advisor') || UI.titleOpen || advisorOff()) return;
   _advT -= dt; if (_advT > 0) return; _advT = 0.5;
   if (!ADV.done) {
     const s = TUTORIAL[ADV.step];

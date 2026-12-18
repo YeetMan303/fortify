@@ -17,6 +17,7 @@ const ACTIONS = {
     if (s === 0) SIM.paused = !SIM.paused;
     else { SIM.paused = false; SIM.speed = s; }
     playSound('click'); updateTopbar();
+    netSpeed(); // in a shared realm, both lords keep the same pace
   },
   save() {
     try { localStorage.setItem('fortify_save', serialize()); toast('Your castle has been saved.', 'good'); }
@@ -335,6 +336,7 @@ addEventListener('keydown', (e) => {
   }
   if (UI.titleOpen) return;
   if (k === ' ') { e.preventDefault(); ACTIONS.setSpeed(0); }
+  if (e.key === 'Tab') { e.preventDefault(); if (UI.dropBar) UI.dropBar(!$('#bottom').classList.contains('dropped')); }
   if (k === '1') ACTIONS.setSpeed(1); if (k === '2') ACTIONS.setSpeed(2); if (k === '3') ACTIONS.setSpeed(4);
   if (k === 'h') centerOn(SIM.keep.x + 3, SIM.keep.y + 5);
   if (k === 'l') UI.modal === 'ledger' ? closeModal() : openModal('ledger');
