@@ -488,7 +488,7 @@ function bush(g, x, y, r, col) {
     g.beginPath(); g.arc(p[0] + Math.cos(a) * r * 0.45, p[1] - r * 0.8 + Math.sin(a) * r * 0.35, rr2, 0, 7); g.fill();
   }
 }
-function appleTree(g, x, y, fruit, size) {
+function appleTree(g, x, y, fruit, size, peach) {
   size = size || 1;
   const p = proj(x, y, 0);
   g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(p[0] + 4, p[1], 12 * size, 5 * size, 0, 0, 7); g.fill();
@@ -502,8 +502,8 @@ function appleTree(g, x, y, fruit, size) {
   }
   for (let i = 0; i < fruit; i++) {
     const a = AR() * 6.28, d = AR() * 9 * size;
-    g.fillStyle = AR() < 0.8 ? '#c8322a' : '#e0b030';
-    g.beginPath(); g.arc(p[0] + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7 + 2, 1.5, 0, 7); g.fill();
+    g.fillStyle = peach ? (AR() < 0.6 ? '#f0a05a' : '#e8704a') : (AR() < 0.8 ? '#c8322a' : '#e0b030');
+    g.beginPath(); g.arc(p[0] + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7 + 2, peach ? 1.8 : 1.5, 0, 7); g.fill();
   }
 }
 
@@ -605,7 +605,7 @@ function dome(g, cx, cy, z, r) {
 }
 
 // ---------- yard clutter: small props scattered on free tiles beside homes and workshops ----------
-const CLUTTER_NEAR = { hovel: 1, cottage: 1, bakery: 1, brewery: 1, inn: 1, lodge: 1, woodcutter: 1, quarry: 1, ironmine: 1, mill: 1, barracks: 1, granary: 1, keep: 1, dairy: 1, market: 1, stockpile: 1 };
+const CLUTTER_NEAR = { hovel: 1, cottage: 1, bakery: 1, piekitchen: 1, brewery: 1, inn: 1, lodge: 1, woodcutter: 1, quarry: 1, ironmine: 1, mill: 1, barracks: 1, granary: 1, keep: 1, dairy: 1, market: 1, stockpile: 1 };
 // stretches of wall running into a tower, so the tower and the wall-walk join without a gap.
 // qm: quadrants of the tower's footprint a wall comes in through (1 back-left, 2 back-right, 4 front-right, 8 front-left)
 function towerStubs(g, qm) {
@@ -1077,6 +1077,44 @@ const DESIGNS = {
     trees.sort((a, b) => a[0] + a[1] - b[0] - b[1]);
     for (const t of trees) appleTree(g, t[0], t[1], fruit, 0.9);
     fence(g, [[3, 0.2], [3, 3], [0.2, 3]]);
+  } },
+  peachorchard: { extra: 50, draw(g, stage) {
+    ground(g, 0, 0, 3, 3, '#679a3c', 20);
+    box(g, 2.15, 0.1, 0, 0.7, 0.62, 12, 'timber');
+    doorOn(g, faceL(2.15, 0.1, 0, 0.7, 0.62), 0.25, 0.22, 9);
+    gable(g, 2.15, 0.1, 12, 0.7, 0.62, 11, 'y', 'shingle', 0.07, 'timber');
+    const fruit = [0, 4, 10, 18][stage || 0];
+    const trees = [[0.6, 0.6], [1.55, 0.55], [0.55, 1.5], [1.5, 1.5], [2.45, 1.45], [0.6, 2.45], [1.55, 2.45], [2.5, 2.45]];
+    trees.sort((a, b) => a[0] + a[1] - b[0] - b[1]);
+    for (const t of trees) appleTree(g, t[0], t[1], fruit, 0.82, true);
+    if ((stage || 0) >= 2) { // baskets of picked peaches
+      for (const [x, y] of [[2.3, 0.95], [2.62, 1.0]]) { plainBox(g, x, y, 0, 0.2, 0.18, 4, '#8a6236'); const q = proj(x + 0.1, y + 0.09, 4); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#f0a05a' : '#e8704a'; g.beginPath(); g.arc(q[0] - 2.5 + i * 1.7, q[1] - 1 - (i % 2), 1.6, 0, 7); g.fill(); } }
+    }
+    fence(g, [[3, 0.2], [3, 3], [0.2, 3]]);
+  } },
+  piekitchen: { extra: 64, draw(g) {
+    ground(g, 0, 0, 2, 2, '#8a7a52', 14);
+    box(g, 0.2, 0.2, 0, 1.2, 1.05, 18, 'timber');
+    doorOn(g, faceL(0.2, 0.2, 0, 1.2, 1.05), 0.4, 0.26, 12);
+    windowOn(g, faceR(0.2, 0.2, 0, 1.2, 1.05), 0.35, 8, 0.25, 7, true);
+    windowOn(g, faceL(0.2, 0.2, 0, 1.2, 1.05), 0.78, 8, 0.16, 6, true);
+    gable(g, 0.2, 0.2, 18, 1.2, 1.05, 17, 'x', 'thatch', 0.08, 'timber', () => chimney(g, 1.15, 0.45, 22, 16));
+    // brick bread oven out front
+    const p = proj(1.62, 0.65, 0);
+    g.fillStyle = '#9a5a3e'; g.beginPath(); g.ellipse(p[0], p[1] - 2, 11, 7, 0, Math.PI, 0); g.lineTo(p[0] + 11, p[1]); g.ellipse(p[0], p[1], 11, 5, 0, 0, Math.PI); g.fill();
+    g.fillStyle = '#b06a48'; g.beginPath(); g.ellipse(p[0] - 2, p[1] - 5, 5, 2.5, 0, 0, 7); g.fill();
+    g.fillStyle = '#e08a3a'; g.beginPath(); g.ellipse(p[0] - 3, p[1] - 1, 3, 2.6, 0, Math.PI, 0); g.fill();
+    SPR.lights.push([p[0] - 3, p[1] - 2]);
+    smokeAt(1.62, 0.65, 10);
+    // cooling table with pies, a basket of apples and one of peaches
+    plainBox(g, 0.45, 1.45, 0, 0.85, 0.32, 7, '#7a5634');
+    for (let i = 0; i < 4; i++) {
+      const q = proj(0.58 + i * 0.2, 1.61, 7);
+      g.fillStyle = '#b8743a'; g.beginPath(); g.ellipse(q[0], q[1], 3.6, 1.9, 0, 0, 7); g.fill();
+      g.fillStyle = i % 2 ? '#e2a050' : '#d8a868'; g.beginPath(); g.ellipse(q[0], q[1] - 0.8, 2.9, 1.4, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(120,70,30,0.8)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(q[0] - 2, q[1] - 0.8); g.lineTo(q[0] + 2, q[1] - 0.8); g.moveTo(q[0], q[1] - 2); g.lineTo(q[0], q[1] + 0.4); g.stroke();
+    }
+    for (const [x, col] of [[1.45, '#c63a2a'], [1.7, '#f0a05a']]) { plainBox(g, x, 1.55, 0, 0.2, 0.18, 4, '#8a6236'); const q = proj(x + 0.1, 1.64, 4); g.fillStyle = col; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(q[0] - 2 + i * 2, q[1] - 1.2, 1.6, 0, 7); g.fill(); } }
   } },
   wheatfarm: { extra: 40, draw(g, stage) {
     stage = stage || 0;
@@ -1775,6 +1813,8 @@ function drawCarry(g, x, y, res, f) {
     case 'apples': g.fillStyle = '#7a5634'; g.fillRect(x - 4, y - 2, 8, 4); g.fillStyle = '#c63a2a'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x - 2.5 + i * 2.5, y - 2.5, 1.6, 0, 7); g.fill(); } break;
     case 'cheese': g.fillStyle = '#cfae52'; g.beginPath(); g.ellipse(x, y - 1, 4.5, 3, 0, 0, 7); g.fill(); g.fillStyle = '#c8a83a'; g.fillRect(x - 4.5, y - 1, 9, 2); break;
     case 'bread': g.fillStyle = '#c08a45'; g.beginPath(); g.ellipse(x, y - 1, 5, 2.6, 0, 0, 7); g.fill(); g.strokeStyle = '#8a5a25'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x - 1, y); g.moveTo(x + 1, y - 2); g.lineTo(x + 2, y); g.stroke(); break;
+    case 'peaches': g.fillStyle = '#7a5634'; g.fillRect(x - 4, y - 2, 8, 4); for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? '#e8704a' : '#f0a05a'; g.beginPath(); g.arc(x - 2.5 + i * 2.5, y - 2.5, 1.8, 0, 7); g.fill(); } break;
+    case 'applepie': case 'peachpie': g.fillStyle = '#b8743a'; g.beginPath(); g.ellipse(x, y - 1, 5, 2.6, 0, 0, 7); g.fill(); g.fillStyle = res === 'peachpie' ? '#e8a050' : '#d8a868'; g.beginPath(); g.ellipse(x, y - 1.8, 4, 1.8, 0, 0, 7); g.fill(); break;
     case 'ale': g.fillStyle = '#8b6339'; g.beginPath(); g.ellipse(x, y - 1, 3.5, 4.5, 0, 0, 7); g.fill(); g.strokeStyle = '#3a3a3a'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x - 3.5, y - 2); g.lineTo(x + 3.5, y - 2); g.moveTo(x - 3.5, y + 1); g.lineTo(x + 3.5, y + 1); g.stroke(); break;
     case 'hops': g.fillStyle = '#7ab04a'; g.beginPath(); g.ellipse(x, y - 1, 4.5, 3.5, 0, 0, 7); g.fill(); g.fillStyle = '#c9e08a'; g.beginPath(); g.arc(x - 1, y - 2, 1.2, 0, 7); g.fill(); break;
     default: g.fillStyle = res === 'flour' ? '#cfc4a8' : '#b8a57c'; g.beginPath(); g.ellipse(x, y - 1, 4, 4.2, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(80,60,30,0.5)'; g.lineWidth = 0.6; g.stroke(); break;
@@ -1794,7 +1834,7 @@ function drawCow(g, sx, sy, f, t, moving) {
 // ---------- icons ----------
 function spriteIcon(id) {
   if (ART.icons[id]) return ART.icons[id];
-  const s = getSprite(id, (id === 'wheatfarm' || id === 'hopfarm' || id === 'orchard') ? 3 : (BUILDINGS[id].drag && id !== 'path' ? 10 : undefined));
+  const s = getSprite(id, (id === 'wheatfarm' || id === 'hopfarm' || id === 'orchard' || id === 'peachorchard') ? 3 : (BUILDINGS[id].drag && id !== 'path' ? 10 : undefined));
   const c = makeCanvas(72, 60), g = c.getContext('2d');
   if (id === 'path') {
     g.translate(36, 22); poly(g, [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], '#a08a5c');
@@ -1823,6 +1863,10 @@ function makeResIcons() {
   draw('apples', g => { g.fillStyle = '#c63a2a'; g.beginPath(); g.arc(10, 12, 6.5, 0, 7); g.fill(); g.fillStyle = '#e86a5a'; g.beginPath(); g.arc(8, 10, 2, 0, 7); g.fill(); g.fillStyle = '#3f7a2a'; g.beginPath(); g.ellipse(12, 4, 3, 1.5, -0.5, 0, 7); g.fill(); });
   draw('cheese', g => { g.fillStyle = '#e8c95a'; g.beginPath(); g.moveTo(2, 15); g.lineTo(18, 15); g.lineTo(18, 9); g.lineTo(4, 7); g.fill(); g.fillStyle = '#f4dc80'; g.beginPath(); g.moveTo(4, 7); g.lineTo(18, 9); g.lineTo(16, 5); g.fill(); g.fillStyle = '#c8a83a'; g.beginPath(); g.arc(9, 12, 1.4, 0, 7); g.fill(); });
   draw('bread', g => { g.fillStyle = '#c08a45'; g.beginPath(); g.ellipse(10, 12, 8, 5, 0, 0, 7); g.fill(); g.strokeStyle = '#8a5a25'; g.lineWidth = 1; for (const x of [6, 10, 14]) { g.beginPath(); g.moveTo(x - 1, 9); g.lineTo(x + 1, 13); g.stroke(); } });
+  draw('peaches', g => { g.fillStyle = '#f0a05a'; g.beginPath(); g.arc(10, 12, 6.5, 0, 7); g.fill(); g.fillStyle = '#e0603e'; g.beginPath(); g.arc(12.5, 13, 4, 0, 7); g.fill(); g.strokeStyle = 'rgba(150,60,30,0.6)'; g.lineWidth = 0.8; g.beginPath(); g.arc(7, 12, 5, -1, 1); g.stroke(); g.fillStyle = '#3f7a2a'; g.beginPath(); g.ellipse(12, 4.5, 3, 1.5, -0.5, 0, 7); g.fill(); });
+  const pieIcon = (fill) => g => { g.fillStyle = '#9a5a2a'; g.beginPath(); g.ellipse(10, 13, 9, 4.5, 0, 0, 7); g.fill(); g.fillStyle = '#d89a50'; g.beginPath(); g.ellipse(10, 11, 8.5, 4, 0, 0, 7); g.fill(); g.fillStyle = fill; for (const [x, y] of [[6, 10], [10, 9.5], [14, 10], [8, 12], [12, 12]]) { g.beginPath(); g.arc(x, y, 1.1, 0, 7); g.fill(); } g.strokeStyle = '#a8662a'; g.lineWidth = 0.9; for (const x of [6, 10, 14]) { g.beginPath(); g.moveTo(x - 1.5, 8); g.lineTo(x + 1.5, 14); g.stroke(); } };
+  draw('applepie', pieIcon('#c63a2a'));
+  draw('peachpie', pieIcon('#f08a3a'));
   draw('happy', g => { g.fillStyle = '#e8c04a'; g.beginPath(); g.arc(10, 10, 8, 0, 7); g.fill(); g.fillStyle = '#3a2a10'; g.fillRect(6.5, 7, 2, 2); g.fillRect(11.5, 7, 2, 2); g.strokeStyle = '#3a2a10'; g.lineWidth = 1.4; g.beginPath(); g.arc(10, 10, 4.5, 0.3, 2.8); g.stroke(); });
   draw('fear', g => { g.fillStyle = '#7a2a2a'; g.beginPath(); g.arc(10, 10, 8, 0, 7); g.fill(); g.fillStyle = '#f0d0c0'; g.beginPath(); g.moveTo(5, 6); g.lineTo(9, 8); g.lineTo(5, 9); g.fill(); g.beginPath(); g.moveTo(15, 6); g.lineTo(11, 8); g.lineTo(15, 9); g.fill(); g.strokeStyle = '#f0d0c0'; g.lineWidth = 1.4; g.beginPath(); g.arc(10, 16, 4, 3.6, 5.8); g.stroke(); });
 }

@@ -15,12 +15,16 @@ const RES = {
   apples: { name: 'Apples', store: 'granary', food: true, buy: 8,  sell: 4 },
   cheese: { name: 'Cheese', store: 'granary', food: true, buy: 10, sell: 5 },
   bread:  { name: 'Bread',  store: 'granary', food: true, buy: 9,  sell: 4 },
+  peaches: { name: 'Peaches', store: 'granary', food: true, buy: 9, sell: 4 },
+  applepie: { name: 'Apple Pies', store: 'granary', food: true, buy: 16, sell: 8 },
+  peachpie: { name: 'Peach Pies', store: 'granary', food: true, buy: 18, sell: 9 },
   spears: { name: 'Spears', store: 'armoury', weapon: true, buy: 30, sell: 14 },
   bows:   { name: 'Bows',   store: 'armoury', weapon: true, buy: 40, sell: 18 },
   swords: { name: 'Swords', store: 'armoury', weapon: true, buy: 70, sell: 32 },
 };
 const WEAPONS = ['spears', 'bows', 'swords'];
-const FOODS = ['apples', 'cheese', 'bread'];
+const FOODS = ['apples', 'peaches', 'cheese', 'bread', 'applepie', 'peachpie'];
+const PIE_OF = { apples: 'applepie', peaches: 'peachpie' };
 const MATERIALS = ['wood', 'stone', 'iron'];
 
 const POLICY = {
@@ -89,7 +93,7 @@ const BUILDINGS = {
   hovel: { name: 'Hovel', cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 6 }, housing: 8, buildTime: 6, desc: 'Thatched timber home for 8 villagers.', smoke: true },
   cottage: { name: 'Stone Cottage', cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 8, stone: 8 }, housing: 14, buildTime: 10, desc: 'Sturdy home for 14 villagers.', smoke: true },
   stockpile: { name: 'Stockpile', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 4 }, storage: { kind: 'stockpile', cap: 900 }, buildTime: 3, desc: 'Stores wood, stone, iron, grain, flour, hops and ale.' },
-  granary: { name: 'Granary', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 12 }, storage: { kind: 'granary', cap: 2400 }, buildTime: 8, desc: 'Stores apples, cheese and bread. Rations are drawn from here.' },
+  granary: { name: 'Granary', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 12 }, storage: { kind: 'granary', cap: 2400 }, buildTime: 8, desc: 'Stores apples, peaches, cheese, bread and pies. Rations are drawn from here.' },
   market: { name: 'Market', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 12 }, buildTime: 8, desc: 'Lets you buy and sell goods. Townsfolk browse its stalls.', amenity: 4, leisure: true },
   lodge: { name: "Mason's Lodge", cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 15, stone: 5 }, workers: 3, buildTime: 8, smoke: true,
                job: { kind: 'build' }, desc: 'Three masons who haul materials to building sites, raise new buildings and repair worn ones.' },
@@ -107,6 +111,8 @@ const BUILDINGS = {
   // ---- Farms ----
   orchard: { name: 'Apple Orchard', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 6 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 6,
                job: { kind: 'farm', out: 'apples', amt: 8, grow: 18 }, desc: 'Grows apples. Builds on any grassland.' },
+  peachorchard: { name: 'Peach Orchard', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 8 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 6,
+               job: { kind: 'farm', out: 'peaches', amt: 7, grow: 18 }, desc: 'Grows sweet peaches. Builds on any grassland.' },
   dairy: { name: 'Dairy Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 10 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
                job: { kind: 'farm', out: 'cheese', amt: 7, grow: 20 }, desc: 'Cows give milk for cheese. Builds on any grassland.' },
   wheatfarm: { name: 'Wheat Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 15 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
@@ -119,6 +125,8 @@ const BUILDINGS = {
                job: { kind: 'process', in: 'wheat', inAmt: 3, out: 'flour', amt: 3, work: 6 }, desc: 'Grinds wheat into flour.' },
   bakery: { name: 'Bakery', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10 }, workers: 1, buildTime: 7, smoke: true,
                job: { kind: 'process', in: 'flour', inAmt: 2, out: 'bread', amt: 4, work: 7 }, desc: 'Bakes flour into bread. Bread goes to the granary.' },
+  piekitchen: { name: 'Pie Kitchen', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 12, stone: 4 }, workers: 1, buildTime: 8, smoke: true,
+               job: { kind: 'pie', flour: 1, fruitAmt: 2, amt: 5, work: 8 }, desc: 'Bakes apple pies and peach pies from flour and fruit. Pies feed more people and make them happier.' },
   brewery: { name: 'Brewery', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10 }, workers: 1, buildTime: 7, smoke: true,
                job: { kind: 'process', in: 'hops', inAmt: 2, out: 'ale', amt: 2, work: 8 }, desc: 'Brews hops into ale for the inns.' },
   inn: { name: 'Inn', cat: 'food', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20, gold: 100 }, workers: 1, buildTime: 12, smoke: true, leisure: true,
@@ -161,7 +169,7 @@ const SOLDIER_TYPES = {
 
 const JOB_COLORS = {
   idle: '#8a7a5c', woodcutter: '#4f6b2e', quarry: '#7d7a72', ironmine: '#7a3f2e',
-  orchard: '#9a4a3a', dairy: '#d9d2bf', wheatfarm: '#c49a3a', hopfarm: '#5e8a3a',
+  orchard: '#9a4a3a', peachorchard: '#d9824a', piekitchen: '#e6d2b0', dairy: '#d9d2bf', wheatfarm: '#c49a3a', hopfarm: '#5e8a3a',
   mill: '#e2dccb', bakery: '#efe7d2', brewery: '#8a5a2e', inn: '#7a2e2e',
   lodge: '#a8713e', mason: '#a8713e', chapel: '#2e2a35', church: '#2e2a35', cathedral: '#5a2e6b', guardpost: '#3a4f7a', poleturner: '#7a5a3a', fletcher: '#4f6b3e', blacksmith: '#3e3a38',
 };

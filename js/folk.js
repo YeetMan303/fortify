@@ -36,7 +36,7 @@ const LIKES = {
   beauty: { what: 'gardens and fountains', ok: () => hasBuilt(['garden', 'fountain', 'statue', 'maypole']) },
 };
 const JOB_TITLES = {
-  woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Orchard Keeper', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer',
+  woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Orchard Keeper', peachorchard: 'Peach Grower', piekitchen: 'Pie Baker', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer',
   dairy: 'Dairy Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Bishop',
   market: 'Trader', lodge: 'Mason', well: 'Water Carrier',
 };

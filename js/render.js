@@ -2,7 +2,7 @@
 // ================= Rendering =================
 const CAM = { x: 0, y: 0, z: 1, tx: null, ty: null };
 const FX = { particles: [], clouds: [], time: 0, marks: [] };
-const FLAT = { stockpile: 1, market: 1, garden: 1, wheatfarm: 1, hopfarm: 1, orchard: 1, dairy: 1, quarry: 1, path: 1, campfire: 1 };
+const FLAT = { stockpile: 1, market: 1, garden: 1, wheatfarm: 1, hopfarm: 1, orchard: 1, peachorchard: 1, dairy: 1, quarry: 1, path: 1, campfire: 1 };
 
 function initClouds() {
   FX.clouds = [];
@@ -42,12 +42,12 @@ function spriteForBuilding(b) {
   if (t === 'keep') return getSprite('keep', b.tier || 0);
   if (t === 'tower' || t === 'roundtower') return getSprite(t, rotMask(towerMask(b)));
   if (t === 'stairs') return getSprite('stairs', rotMask(b.dir || 2));
-  if (t === 'wheatfarm' || t === 'hopfarm' || t === 'orchard') return getSprite(t, farmStage(b));
+  if (t === 'wheatfarm' || t === 'hopfarm' || t === 'orchard' || t === 'peachorchard') return getSprite(t, farmStage(b));
   if (t === 'granary') {
     if (b.progress < 1 || !b.inv) return getSprite('granary', 0);
     const used = Object.values(b.inv).reduce((s, n) => s + n, 0), cap = BUILDINGS.granary.storage.cap;
     const lvl = used <= 0 ? 0 : Math.min(4, 1 + Math.floor(used / cap * 4));
-    return getSprite('granary', (lvl << 3) | ((b.inv.apples >= 1) ? 1 : 0) | ((b.inv.cheese >= 1) ? 2 : 0) | ((b.inv.bread >= 1) ? 4 : 0));
+    return getSprite('granary', (lvl << 3) | ((b.inv.apples >= 1 || b.inv.peaches >= 1) ? 1 : 0) | ((b.inv.cheese >= 1) ? 2 : 0) | ((b.inv.bread >= 1 || b.inv.applepie >= 1 || b.inv.peachpie >= 1) ? 4 : 0));
   }
   return getSprite(t);
 }

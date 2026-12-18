@@ -186,7 +186,7 @@ function releaseResv(w) {
   w.resv = [];
 }
 function cancelPlan(w) { releaseResv(w); releaseHaul(w); w.tasks = []; w.path = []; w.moving = false; w.anim = 'idle'; }
-const TRADES = { poleturner: 'Pole Turner', fletcher: 'Fletcher', blacksmith: 'Blacksmith', woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
+const TRADES = { poleturner: 'Pole Turner', fletcher: 'Fletcher', blacksmith: 'Blacksmith', woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', peachorchard: 'Peach Farmer', piekitchen: 'Pie Baker', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
 function assign(w, b) {
   cancelPlan(w); w.job = b.id; b.workers.push(w.id);
   // he walks over from the fire in his own clothes and changes into his work garb on arrival
@@ -289,7 +289,7 @@ function planJob(w, b) {
           { t: 'deliver' },
         ];
       }
-      b.status = 'Tending the ' + (b.type === 'dairy' ? 'herd' : b.type === 'orchard' ? 'trees' : 'crop');
+      b.status = 'Tending the ' + (b.type === 'dairy' ? 'herd' : (b.type === 'orchard' || b.type === 'peachorchard') ? 'trees' : 'crop');
       return [
         { t: 'goB', b: b.id, inside: true, tile },
         { t: 'work', dur: 3.5, anim: 'tend', b: b.id, done: () => { b.growth = Math.min(1, b.growth + 3.5 / j.grow * farmMult()); } },
@@ -302,6 +302,24 @@ function planJob(w, b) {
         { t: 'work', dur: j.work, anim: b.type === 'mill' ? 'idle' : 'hammer', b: b.id, start: () => { w.carry = null; b.status = 'Working'; }, done: (w) => { w.carry = { res: j.out, amt: j.amt }; } },
         { t: 'deliver' },
       ];
+    case 'pie': {
+      // bakes whichever pie the town has fewer of, from the fruit on hand
+      const opts = ['apples', 'peaches'].filter(r => stockAvail(r) >= j.fruitAmt);
+      if (!opts.length) { b.status = 'Waiting for apples or peaches'; return [{ t: 'goB', b: b.id }, { t: 'wait', dur: 4, anim: 'idle' }]; }
+      opts.sort((a, c) => stockTotal(PIE_OF[a]) - stockTotal(PIE_OF[c]));
+      const fruit = opts[0], pie = PIE_OF[fruit];
+      if ((b.flour || 0) < j.flour) return [
+        { t: 'fetch', res: 'flour', amt: j.flour, b: b.id },
+        { t: 'goB', b: b.id },
+        { t: 'fn', f: (w) => { if (w.carry && w.carry.res === 'flour') { b.flour = (b.flour || 0) + w.carry.amt; w.carry = null; } } },
+      ];
+      return [
+        { t: 'fetch', res: fruit, amt: j.fruitAmt, b: b.id },
+        { t: 'goB', b: b.id },
+        { t: 'work', dur: j.work, anim: 'hammer', b: b.id, start: () => { w.carry = null; b.status = 'Baking ' + RES[pie].name.toLowerCase(); }, done: (w) => { b.flour = Math.max(0, (b.flour || 0) - j.flour); w.carry = { res: pie, amt: j.amt }; } },
+        { t: 'deliver' },
+      ];
+    }
     case 'inn':
       if (b.ale < 10) {
         return [
@@ -900,7 +918,7 @@ function serialize() {
   return JSON.stringify({
     v: 4, map: MAP, threats: saveThreats(), net: netSave(), sites: W.sites, entries: W.entries, slot: SIM.slot || 0, cutLog: SIM.cutLog || [], paintLog: SIM.paintLog || [], climate: W.climate, seed: W.seed, terr: b64(W.terr), rock: b64(W.rockDecor), entry: W.entry,
     trees: W.trees.map(t => [t.x, t.y, t.kind === 'conifer' ? 0 : 1, t.v, Math.round(t.stump), +t.grow.toFixed(2)]),
-    buildings: SIM.buildings.map(b => ({ id: b.id, type: b.type, x: b.x, y: b.y, progress: b.progress, paused: b.paused, inv: b.inv, growth: b.growth, ale: b.ale, priority: b.priority, tier: b.tier, dir: b.dir, cond: +(b.cond === undefined ? 1 : b.cond).toFixed(3), need: b.need, got: b.got, owed: savedOwed(b), repairNow: b.repairNow || undefined })),
+    buildings: SIM.buildings.map(b => ({ id: b.id, type: b.type, x: b.x, y: b.y, progress: b.progress, paused: b.paused, inv: b.inv, growth: b.growth, ale: b.ale, flour: b.flour || undefined, priority: b.priority, tier: b.tier, dir: b.dir, cond: +(b.cond === undefined ? 1 : b.cond).toFixed(3), need: b.need, got: b.got, owed: savedOwed(b), repairNow: b.repairNow || undefined })),
     soldiers: SIM.soldiers.map(s => ({ id: s.id, kind: s.kind, x: s.x, y: s.y, L: s.L, skin: s.skin, hair: s.hair, order: s.order && s.order.t === 'patrol' ? s.order : null })),
     workers: SIM.workers.filter(w => !w.leaving).map(w => ({ id: w.id, x: w.x, y: w.y, job: w.job, carry: w.carry && !w.carry.sym && !w.carry.repair ? w.carry : null, skin: w.skin, hair: w.hair, female: w.female, mason: w.mason || undefined, bio: w.first ? { first: w.first, sur: w.sur, age: w.age, traits: w.traits, likes: w.likes, origin: w.origin, hobby: w.hobby, friends: w.friends, rival: w.rival, spouse: w.spouse, kids: w.kids, home: w.home, widowed: w.widowed, parents: w.parents } : undefined })),
     sim: { nextId: SIM.nextId, t: SIM.t, day: SIM.day, dayT: SIM.dayT, gold: SIM.gold, policy: SIM.policy, rep: SIM.rep, events: SIM.events, nextEventDay: SIM.nextEventDay, festival: SIM.festival, settings: SIM.settings, history: SIM.history, initialTrees: SIM.initialTrees, foodAcc: SIM.foodAcc, king: SIM.king, held: SIM.held || null },
@@ -922,7 +940,7 @@ function deserialize(json) {
     // keep saved ids stable
     SIM.bmap.delete(b.id); b.id = o.id; SIM.bmap.set(b.id, b);
     for (const [tx, ty] of footprintTiles(b.type, b.x, b.y)) W.occ[idx(tx, ty)] = b.id;
-    b.progress = o.progress; b.paused = o.paused; b.inv = o.inv || {}; b.growth = o.growth || 0; b.ale = o.ale || 0; b.priority = o.priority || 0;
+    b.progress = o.progress; b.paused = o.paused; b.inv = o.inv || {}; b.growth = o.growth || 0; b.ale = o.ale || 0; if (o.flour) b.flour = o.flour; b.priority = o.priority || 0;
     b.tier = o.tier || 0; if (o.dir) b.dir = o.dir;
     b.cond = o.cond === undefined ? 1 : o.cond; b.need = o.need || 0; b.got = o.got || 0; b.owed = o.owed || {}; b.repairNow = !!o.repairNow;
     if (b.progress < 1 && !o.need && !o.owed) { b.need = 0; b.got = 0; }

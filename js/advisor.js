@@ -36,7 +36,8 @@ const COUNSEL = [
 ];
 const IDLE_TIPS = [
   'Bread needs a wheat farm, a mill and a bakery, but it feeds far more people than apples.',
-  'Food from more than one source (apples, cheese, bread) makes your people happier.',
+  'Food from more than one source (apples, peaches, cheese, bread, pies) makes your people happier.',
+  'A Pie Kitchen turns flour and fruit into apple and peach pies. Each pie feeds more than the fruit it took.',
   'Masons repair worn walls. A Mason\'s Lodge keeps your castle sound.',
   'Archers on towers watch the furthest. Spearmen hold the gates.',
   'Hold Shift while dragging walls to draw a whole square.',

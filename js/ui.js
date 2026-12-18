@@ -47,6 +47,7 @@ function cardTip(id) {
   if (d.housing) meta.push(`Houses ${d.housing}`);
   if (d.storage) meta.push(`Holds ${d.storage.cap}`);
   if (d.job && d.job.kind === 'process') meta.push(`${RES[d.job.in].name} → ${RES[d.job.out].name}`);
+  if (d.job && d.job.kind === 'pie') meta.push('Flour + apples or peaches → pies');
   if (d.job && (d.job.kind === 'farm' || d.job.kind === 'extract' || d.job.kind === 'tree')) meta.push(`Produces ${RES[d.job.out].name.toLowerCase()}`);
   if (d.drag) meta.push('Click and drag to paint');
   return `<h4>${d.name}</h4><div class="cost">${costHtml(d.cost, true)}</div><div class="d">${d.desc}</div>${meta.length ? `<div class="meta">${meta.join(' · ')}</div>` : ''}`;
@@ -193,6 +194,7 @@ function renderInfo() {
     const j = d.job;
     if (j.kind === 'process') parts.push(`<div class="chain">${j.inAmt} ${RI(j.in)} → ${j.amt} ${RI(j.out)}</div>`);
     if (j.kind === 'farm') { parts.push(`<div class="chain">→ ${j.amt} ${RI(j.out)} per harvest</div>`); parts.push(`<div class="ip-row"><span>${b.type === 'dairy' ? 'Cheese making' : 'Growth'}</span>${bar(b.growth, 'g')}</div>`); }
+    if (j.kind === 'pie') { parts.push(`<div class="chain">${j.flour} ${RI('flour')} + ${j.fruitAmt} ${RI('apples')} → ${j.amt} ${RI('applepie')}</div><div class="chain">${j.flour} ${RI('flour')} + ${j.fruitAmt} ${RI('peaches')} → ${j.amt} ${RI('peachpie')}</div>`); parts.push(`<div class="ip-desc">Bakes whichever pie the granary has fewer of. Flour on the table: ${Math.floor(b.flour || 0)}.</div>`); }
     if (j.kind === 'extract' || j.kind === 'tree') parts.push(`<div class="chain">→ ${j.amt} ${RI(j.out)} per trip</div>`);
     if (j.kind === 'inn') { parts.push(`<div class="ip-row"><span>Ale in barrels</span>${bar(b.ale / 14)}</div>`); parts.push(`<div class="ip-desc">Serves up to ${d.serves} villagers while ale lasts.</div>`); }
     if (j.kind === 'priest') parts.push(`<div class="ip-desc">Serves ${d.faith} villagers. Faith coverage: ${Math.round((SIM.cov.faith || 0) * 100)}% of your people.</div>`);
@@ -399,7 +401,7 @@ function helpHtml() {
     <li>Build a few <b>Hovels</b> (Settlement) so newcomers have somewhere to live.</li>
     <li>Build a <b>Woodcutter's Hut</b> near trees, then <b>Apple Orchards</b> on any grassland.</li>
     <li>Find grey rock and build a <b>Stone Quarry</b>.</li>
-    <li>Chain <b>Wheat Farm → Windmill → Bakery</b> for bread, and <b>Hop Farm → Brewery → Inn</b> for ale.</li>
+    <li>Chain <b>Wheat Farm → Windmill → Bakery</b> for bread, add <b>Peach Orchards</b> and a <b>Pie Kitchen</b> for apple and peach pies, and <b>Hop Farm → Brewery → Inn</b> for ale.</li>
     <li>Build a <b>Chapel</b>, gardens and wells as your town grows.</li>
   </ol>
   <h3>Popularity</h3>
