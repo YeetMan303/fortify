@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortify — Castle Builder</title>
+<meta name="description" content="A peaceful castle builder. Raise walls, feed your people, and rule alone or with a friend.">
+<meta name="theme-color" content="#2a1a0e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game">
+  <canvas id="view"></canvas>
+
+  <div id="topbar">
+    <div class="crest"><span class="crest-mark">◆</span> FORTIFY</div>
+    <div id="resbar"></div>
+    <div id="rule">
+      <div id="rep-label">Balanced</div>
+      <div id="popmeter" data-tip="popularity">
+        <div class="pm-track"><div class="pm-fill" id="pm-fill"></div><div class="pm-mark" id="pm-mark"></div></div>
+        <div class="pm-num"><span id="pm-val">60</span><span id="pm-trend"></span></div>
+      </div>
+      <div id="hfl">
+        <div class="mini" data-tip="happiness"><img class="ri" data-ri="happy"><div class="mb"><div id="mb-h" class="mbf h"></div></div></div>
+        <div class="mini" data-tip="fear"><img class="ri" data-ri="fear"><div class="mb"><div id="mb-f" class="mbf f"></div></div></div>
+        <div class="mini" data-tip="loyalty"><span class="loy">♛</span><div class="mb"><div id="mb-l" class="mbf l"></div></div></div>
+      </div>
+    </div>
+    <div id="clock">
+      <div id="date">January 1187</div>
+      <div id="speed">
+        <button data-speed="0" title="Pause (Space)">❚❚</button>
+        <button data-speed="1" class="on" title="Normal speed (1)">▶</button>
+        <button data-speed="2" title="Fast (2)">▶▶</button>
+        <button data-speed="4" title="Fastest (3)">▶▶▶</button>
+      </div>
+      <div id="rotate"><button id="rot-l" title="Turn the view left (Q)">⟲</button><span id="rot-label">North</span><button id="rot-r" title="Turn the view right (E)">⟳</button></div>
+    </div>
+    <div id="menubtns">
+      <button data-open="ledger" title="Ruler's Ledger (L)">Ledger</button>
+      <button data-open="stores" title="Stores (I)">Stores</button>
+      <button data-open="market" title="Market (M)">Market</button>
+      <button data-open="menu" title="Menu (Esc)">☰</button>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+  <div id="info" class="panel hidden"></div>
+
+  <div id="bottom">
+    <div id="mini-wrap" class="panel"><canvas id="minimap" width="236" height="122"></canvas></div>
+    <div id="build" class="panel">
+      <div id="cats"></div>
+      <div id="cards"></div>
+    </div>
+    <div id="tools" class="panel">
+      <button id="t-demolish" title="Demolish (X)"><span>⚒</span>Demolish</button>
+      <button id="t-home" title="Centre on keep (H)"><span>⌂</span>Keep</button>
+    </div>
+  </div>
+
+  <div id="tooltip" class="hidden"></div>
+  <div id="cursor-tip" class="hidden"></div>
+
+  <div id="modal" class="hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h2 id="modal-title"></h2><button id="modal-close">✕</button></div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="title">
+    <div class="title-card">
+      <div class="title-sub">A peaceful castle-building sandbox</div>
+      <h1>FORTIFY</h1>
+      <div class="title-rule"></div>
+      <div class="title-btns">
+        <div class="land-pick" id="land-pick"><span>Land</span><button data-land="vale" class="on">Green Vale</button><button data-land="desert">Desert</button></div>
+        <button id="b-new" class="big">New Castle</button>
+        <button id="b-continue" class="big hidden">Continue</button>
+        <button id="b-together" class="big">Play Together</button>
+        <button id="b-creative">Creative Mode</button>
+        <button id="b-help">How to Rule</button>
+      </div>
+      <div class="title-foot">No enemies. No time limit. Just you, your people, and the stones you raise.</div>
+    </div>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/art_life.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/build.js"></script>
+<script src="js/folk.js"></script>
+<script src="js/threats.js"></script>
+<script src="js/net.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/advisor.js"></script>
+<script src="js/main.js"></script>
+<script>
+  // install support: only on a real web address, never on this computer's test server
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

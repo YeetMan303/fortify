@@ -1,0 +1,160 @@
+'use strict';
+// All tuning values are proposals (see design doc 13) and live here so they can be edited in one place.
+const DAY_SECONDS = 20;          // one in-game month passes every DAY_SECONDS at 1x speed
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const START_YEAR = 1187;
+
+const RES = {
+  wood:   { name: 'Wood',   store: 'stockpile', buy: 4,  sell: 2 },
+  stone:  { name: 'Stone',  store: 'stockpile', buy: 9,  sell: 4 },
+  iron:   { name: 'Iron',   store: 'stockpile', buy: 28, sell: 13 },
+  wheat:  { name: 'Wheat',  store: 'stockpile', buy: 7,  sell: 3 },
+  flour:  { name: 'Flour',  store: 'stockpile', buy: 12, sell: 5 },
+  hops:   { name: 'Hops',   store: 'stockpile', buy: 7,  sell: 3 },
+  ale:    { name: 'Ale',    store: 'stockpile', buy: 14, sell: 6 },
+  apples: { name: 'Apples', store: 'granary', food: true, buy: 8,  sell: 4 },
+  cheese: { name: 'Cheese', store: 'granary', food: true, buy: 10, sell: 5 },
+  bread:  { name: 'Bread',  store: 'granary', food: true, buy: 9,  sell: 4 },
+};
+const FOODS = ['apples', 'cheese', 'bread'];
+const MATERIALS = ['wood', 'stone', 'iron'];
+
+const POLICY = {
+  ration: [
+    { name: 'No Rations',   eat: 0,    score: 0 },
+    { name: 'Half Rations', eat: 0.5,  score: 35 },
+    { name: 'Normal',       eat: 1,    score: 62 },
+    { name: 'Extra',        eat: 1.5,  score: 80 },
+    { name: 'Double',       eat: 2,    score: 94 },
+  ],
+  tax: [
+    { name: 'Relief',     gold: -0.8, score: 96 },
+    { name: 'No Tax',     gold: 0,    score: 80 },
+    { name: 'Low',        gold: 0.6,  score: 62 },
+    { name: 'Fair',       gold: 1.0,  score: 48 },
+    { name: 'High',       gold: 1.5,  score: 30 },
+    { name: 'Crushing',   gold: 2.2,  score: 10 },
+  ],
+  hours: [
+    { name: 'Lenient',    prod: 0.88, score: 85, stress: 0,  fear: 0 },
+    { name: 'Normal',     prod: 1.0,  score: 62, stress: 12, fear: 4 },
+    { name: 'Long Days',  prod: 1.15, score: 38, stress: 45, fear: 18 },
+    { name: 'Gruelling',  prod: 1.3,  score: 15, stress: 78, fear: 34 },
+  ],
+};
+const FOOD_PER_PERSON = 0.22;  // food units eaten per person per month at Normal rations
+
+// Building categories for the construction ribbon
+const CATEGORIES = [
+  { id: 'castle',   name: 'Castle' },
+  { id: 'town',     name: 'Settlement' },
+  { id: 'industry', name: 'Industry' },
+  { id: 'farm',     name: 'Farms' },
+  { id: 'food',     name: 'Food & Drink' },
+  { id: 'faith',    name: 'Faith' },
+  { id: 'rule',     name: 'Rule' },
+];
+
+// footprint w,h; cost; workers; terrain rule; job; services
+const BUILDINGS = {
+  keep: { name: 'Keep', cat: null, w: 10, h: 10, aw: 5, ah: 5, cost: {}, housing: 12, buildTime: 1, desc: 'Seat of your rule. Holds the treasury.', fort: 6 },
+  campfire: { name: 'Gathering Fire', cat: null, w: 2, h: 2, aw: 1, ah: 1, cost: {}, walkable: true, buildTime: 1, desc: 'Idle villagers gather here waiting for work.' },
+
+  // ---- Castle ----
+  wall: { name: 'Stone Wall', cat: 'castle', w: 2, h: 2, aw: 1, ah: 1, cost: { stone: 1 }, drag: true, line: true, buildTime: 3, fort: 0.35, rampart: true, desc: 'Drag a line of crenellated wall (hold Shift for a rectangle). Soldiers walk the battlements; reach them by stairs or a gatehouse.' },
+  stairs: { name: 'Wall Stairs', cat: 'castle', w: 2, h: 2, aw: 1, ah: 1, cost: { stone: 4 }, buildTime: 4, rampart: true, desc: 'Stone steps up onto a wall. Must be built against a stone wall.' },
+  palisade: { name: 'Palisade', cat: 'castle', w: 1, h: 1, aw: 1, ah: 1, cost: { wood: 1 }, drag: true, line: true, buildTime: 2, fort: 0.15, desc: 'Cheap sharpened-timber fence. Drag to place.' },
+  woodgate: { name: 'Timber Gate', cat: 'castle', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 6 }, walkable: true, buildTime: 4, fort: 0.5, desc: 'Passable gate for palisades and walls.' },
+  gatehouse: { name: 'Gatehouse', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 20 }, walkable: true, buildTime: 12, fort: 4, rampart: true, desc: 'Fortified stone gate. Villagers pass beneath; soldiers climb inside it to the battlements.' },
+  tower: { name: 'Square Tower', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 24 }, buildTime: 14, fort: 4, rampart: true, desc: 'Tall stone tower joined to the wall-walk. A lookout post for your soldiers.' },
+  roundtower: { name: 'Round Tower', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 32 }, buildTime: 16, fort: 5, rampart: true, desc: 'Strong round tower with a crenellated crown, joined to the wall-walk.' },
+  barracks: { name: 'Barracks', cat: 'castle', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20, stone: 25 }, buildTime: 14, fort: 2, desc: 'Trains idle villagers into spearmen and archers you can command. Houses up to 16 soldiers.', barracks: 16, smoke: true },
+
+  // ---- Settlement ----
+  hovel: { name: 'Hovel', cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 6 }, housing: 8, buildTime: 6, desc: 'Thatched timber home for 8 villagers.', smoke: true },
+  cottage: { name: 'Stone Cottage', cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 8, stone: 8 }, housing: 14, buildTime: 10, desc: 'Sturdy home for 14 villagers.', smoke: true },
+  stockpile: { name: 'Stockpile', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 4 }, storage: { kind: 'stockpile', cap: 900 }, buildTime: 3, desc: 'Stores wood, stone, iron, grain, flour, hops and ale.' },
+  granary: { name: 'Granary', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 12 }, storage: { kind: 'granary', cap: 2400 }, buildTime: 8, desc: 'Stores apples, cheese and bread. Rations are drawn from here.' },
+  market: { name: 'Market', cat: 'town', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 12 }, buildTime: 8, desc: 'Lets you buy and sell goods. Townsfolk browse its stalls.', amenity: 4, leisure: true },
+  lodge: { name: "Mason's Lodge", cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 15, stone: 5 }, workers: 3, buildTime: 8, smoke: true,
+               job: { kind: 'build' }, desc: 'Three masons who haul materials to building sites, raise new buildings and repair worn ones.' },
+  well: { name: 'Well', cat: 'town', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 4, gold: 30 }, buildTime: 4, health: 25, desc: 'Clean water keeps 25 villagers healthy.' },
+  path: { name: 'Dirt Road', cat: 'town', w: 1, h: 1, aw: 1, ah: 1, cost: {}, drag: true, terrainPaint: true, buildTime: 0, desc: 'Drag to lay roads. Villagers walk faster on roads.' },
+
+  // ---- Industry ----
+  woodcutter: { name: "Woodcutter's Hut", cat: 'industry', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 3 }, workers: 1, buildTime: 5,
+               job: { kind: 'tree', out: 'wood', amt: 5, chop: 3.5, work: 2.5, radius: 36 }, desc: 'Fells nearby trees and saws them into planks.' },
+  quarry: { name: 'Stone Quarry', cat: 'industry', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20 }, workers: 2, terrain: 'rock', buildTime: 10,
+               job: { kind: 'extract', out: 'stone', amt: 4, work: 9 }, desc: 'Cuts stone blocks. Must be placed on grey rock.' },
+  ironmine: { name: 'Iron Mine', cat: 'industry', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 20, gold: 40 }, workers: 1, terrain: 'iron', buildTime: 10,
+               job: { kind: 'extract', out: 'iron', amt: 2, work: 12 }, desc: 'Digs iron ore. Must be placed on red iron deposits.', smoke: true },
+
+  // ---- Farms ----
+  orchard: { name: 'Apple Orchard', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 6 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 6,
+               job: { kind: 'farm', out: 'apples', amt: 8, grow: 18 }, desc: 'Grows apples. Needs fertile meadow.' },
+  dairy: { name: 'Dairy Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 10 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
+               job: { kind: 'farm', out: 'cheese', amt: 7, grow: 20 }, desc: 'Cows give milk for cheese. Needs fertile meadow.' },
+  wheatfarm: { name: 'Wheat Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 15 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
+               job: { kind: 'farm', out: 'wheat', amt: 8, grow: 18 }, desc: 'Grows wheat for the mill. Needs fertile meadow.' },
+  hopfarm: { name: 'Hop Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 15 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
+               job: { kind: 'farm', out: 'hops', amt: 6, grow: 18 }, desc: 'Grows hops for the brewery. Needs fertile meadow.' },
+
+  // ---- Food & drink ----
+  mill: { name: 'Windmill', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 20 }, workers: 1, buildTime: 10,
+               job: { kind: 'process', in: 'wheat', inAmt: 3, out: 'flour', amt: 3, work: 6 }, desc: 'Grinds wheat into flour.' },
+  bakery: { name: 'Bakery', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10 }, workers: 1, buildTime: 7, smoke: true,
+               job: { kind: 'process', in: 'flour', inAmt: 2, out: 'bread', amt: 4, work: 7 }, desc: 'Bakes flour into bread. Bread goes to the granary.' },
+  brewery: { name: 'Brewery', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10 }, workers: 1, buildTime: 7, smoke: true,
+               job: { kind: 'process', in: 'hops', inAmt: 2, out: 'ale', amt: 2, work: 8 }, desc: 'Brews hops into ale for the inns.' },
+  inn: { name: 'Inn', cat: 'food', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20, gold: 100 }, workers: 1, buildTime: 12, smoke: true, leisure: true,
+               job: { kind: 'inn' }, serves: 45, desc: 'The innkeeper fetches ale and serves up to 45 villagers. Raises happiness.' },
+
+  // ---- Faith ----
+  chapel: { name: 'Chapel', cat: 'faith', w: 3, h: 3, aw: 2, ah: 2, cost: { stone: 10, gold: 200 }, workers: 1, buildTime: 12, leisure: true,
+               job: { kind: 'priest' }, faith: 30, desc: 'A priest tends the faithful. Serves 30 villagers.' },
+  church: { name: 'Church', cat: 'faith', w: 4, h: 4, aw: 3, ah: 3, cost: { stone: 30, gold: 450 }, workers: 1, buildTime: 20, leisure: true,
+               job: { kind: 'priest' }, faith: 75, desc: 'A parish church with bell tower. Serves 75 villagers.' },
+  cathedral: { name: 'Cathedral', cat: 'faith', w: 6, h: 6, aw: 4, ah: 4, cost: { stone: 90, iron: 15, gold: 1200 }, workers: 2, buildTime: 40, leisure: true,
+               job: { kind: 'priest' }, faith: 200, prestige: 10, desc: 'A towering cathedral. Serves 200 villagers and inspires awe.' },
+
+  // ---- Rule: delights and fear ----
+  garden: { name: 'Garden', cat: 'rule', w: 3, h: 3, aw: 2, ah: 2, cost: { gold: 40 }, buildTime: 4, amenity: 6, leisure: true, desc: 'Hedges and flowers. +Happiness.', good: true },
+  statue: { name: 'Statue', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { stone: 8, gold: 60 }, buildTime: 6, amenity: 8, desc: 'A noble statue. +Happiness.', good: true },
+  fountain: { name: 'Fountain', cat: 'rule', w: 3, h: 3, aw: 2, ah: 2, cost: { stone: 15, gold: 100 }, buildTime: 8, amenity: 13, health: 10, leisure: true, desc: 'Splashing fountain. +Happiness, a little health.', good: true },
+  maypole: { name: 'Maypole', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 8, gold: 50 }, buildTime: 4, amenity: 10, leisure: true, desc: 'Ribbons and dancing. +Happiness.', good: true },
+  stocks: { name: 'Stocks', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 6, gold: 30 }, buildTime: 4, fear: 6, desc: 'A symbol of harsh justice. +Fear (faster work, less loyalty).', bad: true },
+  effigy: { name: 'Stern Monument', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { stone: 10, gold: 60 }, buildTime: 6, fear: 10, desc: "A glowering likeness of the lord. +Fear.", bad: true },
+  guardpost: { name: 'Watch Post', cat: 'rule', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 15, gold: 40 }, workers: 1, buildTime: 7,
+               job: { kind: 'guard' }, fear: 4, safety: 30, desc: 'A watchman patrols the streets. +Safety, a little fear.' },
+};
+
+// Worker clothing by job
+// Heights (in screen px) of walkable battlements, by building type
+const RAMPART_Z = { wall: 46, stairs: 27, gatehouse: 72, tower: 98, roundtower: 94 };
+const KEEP_TIERS = [
+  { name: 'Stone Keep', fort: 6, housing: 12, prestige: 0, masons: 2 },
+  { name: 'Great Keep', fort: 10, housing: 20, prestige: 4, masons: 3, cost: { stone: 120, wood: 40, gold: 500 }, desc: 'Adds a great hall wing and a second tower. +Housing, +Safety, +Loyalty.' },
+  { name: 'Royal Castle', fort: 16, housing: 30, prestige: 10, masons: 4, cost: { stone: 260, iron: 20, gold: 1400 }, desc: 'A towering royal donjon with gilded spires. The pride of the realm.' },
+];
+const SOLDIER_TYPES = {
+  spear:  { name: 'Spearman', cost: { gold: 25 }, upkeep: 1, safety: 7, desc: 'Steady guards with spear and shield.' },
+  archer: { name: 'Archer', cost: { gold: 40, wood: 5 }, upkeep: 1.5, safety: 9, desc: 'Watchful bowmen, best placed on walls and towers.' },
+};
+
+const JOB_COLORS = {
+  idle: '#8a7a5c', woodcutter: '#4f6b2e', quarry: '#7d7a72', ironmine: '#7a3f2e',
+  orchard: '#9a4a3a', dairy: '#d9d2bf', wheatfarm: '#c49a3a', hopfarm: '#5e8a3a',
+  mill: '#e2dccb', bakery: '#efe7d2', brewery: '#8a5a2e', inn: '#7a2e2e',
+  lodge: '#a8713e', mason: '#a8713e', chapel: '#2e2a35', church: '#2e2a35', cathedral: '#5a2e6b', guardpost: '#3a4f7a',
+};
+
+const EVENTS = [
+  { id: 'merchant', name: 'Travelling Merchants', days: 3, desc: 'Merchants pay 40% more for your goods.', good: true },
+  { id: 'minstrels', name: 'Wandering Minstrels', days: 3, desc: 'Music in the streets. +8 happiness.', good: true, happy: 8 },
+  { id: 'harvest', name: 'Bountiful Season', days: 4, desc: 'Farms grow 50% faster.', good: true, farm: 1.5 },
+  { id: 'drought', name: 'Dry Spell', days: 3, desc: 'Farms grow 40% slower.', farm: 0.6 },
+  { id: 'rats', name: 'Rats in the Granary', days: 0, desc: 'Rats spoiled some food.' },
+  { id: 'pilgrims', name: 'Pilgrims Arrive', days: 0, desc: 'Pilgrims leave gifts at your churches.', good: true, needs: 'faith' },
+  { id: 'storm', name: 'Great Storm', days: 1, desc: 'Wind and rain batter your buildings.', storm: true },
+  { id: 'fever', name: 'Summer Fever', days: 3, desc: 'Sickness spreads. Wells and fountains reduce its effect.', happy: -8, healthHit: true },
+];
