@@ -2,7 +2,7 @@
 // ================= Rendering =================
 const CAM = { x: 0, y: 0, z: 1, tx: null, ty: null };
 const FX = { particles: [], clouds: [], time: 0, marks: [] };
-const FLAT = { stockpile: 1, market: 1, garden: 1, wheatfarm: 1, hopfarm: 1, orchard: 1, peachorchard: 1, dairy: 1, quarry: 1, path: 1, campfire: 1 };
+const FLAT = { stockpile: 1, market: 1, garden: 1, wheatfarm: 1, hopfarm: 1, orchard: 1, peachorchard: 1, dairy: 1, pigfarm: 1, sheepfarm: 1, veggarden: 1, herbgarden: 1, apiary: 1, tiltyard: 1, quarry: 1, path: 1, campfire: 1 };
 
 function initClouds() {
   FX.clouds = [];
@@ -42,7 +42,7 @@ function spriteForBuilding(b) {
   if (t === 'keep') return getSprite('keep', b.tier || 0);
   if (t === 'tower' || t === 'roundtower') return getSprite(t, rotMask(towerMask(b)));
   if (t === 'stairs') return getSprite('stairs', rotMask(b.dir || 2));
-  if (t === 'wheatfarm' || t === 'hopfarm' || t === 'orchard' || t === 'peachorchard') return getSprite(t, farmStage(b));
+  if (t === 'wheatfarm' || t === 'hopfarm' || t === 'orchard' || t === 'peachorchard' || t === 'veggarden' || t === 'herbgarden' || t === 'apiary') return getSprite(t, farmStage(b));
   if (t === 'granary') {
     if (b.progress < 1 || !b.inv) return getSprite('granary', 0);
     const used = Object.values(b.inv).reduce((s, n) => s + n, 0), cap = BUILDINGS.granary.storage.cap;
@@ -336,7 +336,7 @@ function render(ctx, vw, vh, dpr, ui) {
     else if (it.w) drawWorker(ctx, it.w);
     else if (it.s) drawSoldierIt(ctx, it.s, ui);
     else if (it.king) { const p = proj(it.king[0], it.king[1], it.king[2]); if (ui.selKing) { ctx.strokeStyle = 'rgba(255,215,90,0.95)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9, 4.5, 0, 0, 7); ctx.stroke(); } const K = SIM.king, f0 = K.face; K.face = viewFace(K, p[0]); drawKing(ctx, p[0], p[1], K); K.face = f0; if (K.unit && K.unit.hp < 100) drawHpBar(ctx, p[0], p[1] - 32, K.unit.hp / 100); }
-    else if (it.cow) { const p = proj(it.cow.x, it.cow.y, 0); drawCow(ctx, p[0], p[1], it.cow.f, t + it.cow.t, it.cow.moving); }
+    else if (it.cow) { const p = proj(it.cow.x, it.cow.y, 0); (it.cow.k === 'pig' ? drawPig : it.cow.k === 'sheep' ? drawSheep : drawCow)(ctx, p[0], p[1], it.cow.f, t + it.cow.t, it.cow.moving); }
     else if (it.fam) { const p = proj(it.x, it.y, 0); if (it.ribbon) { const top = proj(it.ribbon[0], it.ribbon[1], 44); ctx.strokeStyle = it.ribbon[2]; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.quadraticCurveTo((top[0] + p[0]) / 2, (top[1] + p[1]) / 2 - 2, p[0] + (it.fam.face > 0 ? 2 : -2), p[1] - 8); ctx.stroke(); } drawPerson(ctx, p[0], p[1], it.fam); }
     else if (it.den || it.foe) drawThreatItem(ctx, it);
     else if (it.nu || it.cart || it.banner) drawNetItem(ctx, it);
@@ -495,6 +495,8 @@ function drawWorker(g, w) {
   const jt = jobType(w);
   let tunic = JOB_COLORS[jt] || JOB_COLORS.idle;
   if (jt === 'idle' || w.dressed === false) tunic = w.mason ? JOB_COLORS.mason : ['#8a7a5c', '#7a6a8a', '#6a7a5a', '#8a6a5a', '#5a6a7a'][w.id % 5];
+  // the tailors' fine clothes: well-dressed folk wear dyed reds, blues and greens
+  if ((SIM.clothed || 0) > 0 && !w.mason && (w.id % 10) < SIM.clothed * 8) tunic = ['#9a2a2a', '#2a4a8a', '#2a6a3a', '#7a2a6a', '#b07a1a'][w.id % 5];
   const priest = jt === 'chapel' || jt === 'church' || jt === 'cathedral';
   let anim = w.anim;
   const sit = anim === 'sit', warm = anim === 'warm';

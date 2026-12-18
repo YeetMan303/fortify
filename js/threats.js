@@ -11,6 +11,7 @@ const ENEMY = {
 const FIGHT = {
   spear: { aggro: 9, dmg: 22, rate: 1.0, range: 1.15 },
   sword: { aggro: 9, dmg: 34, rate: 1.0, range: 1.15 },
+  knight: { aggro: 12, dmg: 46, rate: 1.1, range: 1.4 },
   guard: { aggro: 14, dmg: 18, rate: 1.0, range: 1.15 },
   archer: { aggro: 13, dmg: 15, rate: 1.6, range: 13, ranged: true },
   king: { aggro: 7, dmg: 30, rate: 0.9, range: 1.15 },
@@ -58,7 +59,7 @@ function nearestEnemy(x, y, r, onlyKind) {
 }
 function hurt(p, dmg, by) {
   if (p.hp === undefined) p.hp = 100;
-  if (p.kind === 'sword') dmg *= 0.5; // mail and plate
+  if (p.kind === 'sword' || p.kind === 'knight') dmg *= 0.5; // mail and plate
   p.hp -= dmg; p.hurtT = SIM.t;
   emit('blood', proj(p.x, p.y, (p.z || 0) + 8)[0], proj(p.x, p.y, (p.z || 0) + 8)[1], 3);
   if (p.hp > 0) return;
@@ -97,8 +98,16 @@ function stepEnemy(e, dt, speed, tx, ty) {
 }
 
 // ---------- the tick ----------
+// a bell tower raises the alarm: every guard and idle soldier goes after the trouble for a while
+function ringBell(what) {
+  if (!SIM.buildings.some(b => b.type === 'belltower' && b.progress >= 1)) return;
+  SIM.bellT = DAY_SECONDS * 1.5;
+  setTimeout(() => sound('bell'), 400);
+  notify(`The bell tower rings out: ${what}! Your guards and soldiers are on their way.`, 'warn', 'bell');
+}
 function threatsTick(dt) {
   if (!SIM.enemies) return;
+  if (SIM.bellT > 0) SIM.bellT -= dt;
   if (threatsOn()) {
     if (SIM.day >= 3) { SIM.huntT -= dt; if (SIM.huntT <= 0) { SIM.huntT = DAY_SECONDS * (2.5 + rand() * 3); startHunt(); } }
     if (SIM.day >= 6) { SIM.thiefT -= dt; if (SIM.thiefT <= 0) { SIM.thiefT = DAY_SECONDS * (7 + rand() * 4); spawnThief(); } }
@@ -121,14 +130,14 @@ function startHunt() {
   const pack = best.ws.slice(0, 1 + Math.floor(rand() * Math.min(3, best.ws.length)));
   for (const e of pack) { e.state = 'hunt'; e.target = null; e.repath = 0; e.huntT = 0; }
   notify(pack.length > 1 ? `A pack of ${pack.length} wolves is coming out of the woods!` : 'A hungry wolf is prowling towards the village!', 'bad', 'wolves');
-  sound('storm');
+  sound('storm'); ringBell('wolves');
   if (typeof advisorSay === 'function') advisorSay('adv_wolves', 'Wolves, my lord! Send your soldiers to protect the villagers.');
 }
 function spawnThief() {
   if (!SIM.keep) return;
   const e = { id: SIM.nextId++, kind: 'thief', x: W.entry.x + 0.5, y: W.entry.y + 0.5, hp: ENEMY.thief.hp, state: 'sneak', path: [], t: 0, face: 1, loot: 0, repath: 0 };
   SIM.enemies.push(e);
-  notify('A thief has been seen on the road, heading for your treasury!', 'warn', 'thief');
+  notify('A thief has been seen on the road, heading for your treasury!', 'warn', 'thief'); ringBell('a thief');
   if (typeof advisorSay === 'function') advisorSay('adv_thief', 'A thief is on the road, sire! Stop him before he reaches the treasury.');
 }
 function personAt(e, r) {
@@ -209,7 +218,7 @@ function defenders(dt) {
     const F = FIGHT[s.kind] || FIGHT.spear;
     s.atkT = Math.max(0, (s.atkT || 0) - dt);
     let e = s.engage ? SIM.enemies.find(q => q.id === s.engage && !q.dead && q.hp > 0) : null;
-    if (!e) { s.engage = null; if (s.path.length && !s.chasing && !(s.order && s.order.t === 'beat')) continue; e = nearestEnemy(s.x, s.y, F.aggro); if (!e) { s.chasing = false; continue; } if (!F.ranged && s.L) continue; }
+    if (!e) { s.engage = null; if (s.path.length && !s.chasing && !(s.order && s.order.t === 'beat')) continue; e = nearestEnemy(s.x, s.y, F.aggro * (SIM.bellT > 0 && !s.L ? 5 : 1)); if (!e) { s.chasing = false; continue; } if (!F.ranged && s.L) continue; }
     const d = dist(s.x, s.y, e.x, e.y);
     if (F.ranged) {
       if (d > F.range) { if (s.engage && !s.path.length) { pathSoldier(s, Math.floor(e.x), Math.floor(e.y), 0); s.chasing = true; } continue; }

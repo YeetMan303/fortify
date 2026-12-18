@@ -48,6 +48,8 @@ function cardTip(id) {
   if (d.storage) meta.push(`Holds ${d.storage.cap}`);
   if (d.job && d.job.kind === 'process') meta.push(`${RES[d.job.in].name} → ${RES[d.job.out].name}`);
   if (d.job && d.job.kind === 'pie') meta.push('Flour + apples or peaches → pies');
+  if (d.fills) meta.push('Uses ' + d.fills.map(r => RES[r].name.toLowerCase()).join(', '));
+  if (d.job && d.job.kind === 'fish') meta.push('Catches fish');
   if (d.job && (d.job.kind === 'farm' || d.job.kind === 'extract' || d.job.kind === 'tree')) meta.push(`Produces ${RES[d.job.out].name.toLowerCase()}`);
   if (d.drag) meta.push('Click and drag to paint');
   return `<h4>${d.name}</h4><div class="cost">${costHtml(d.cost, true)}</div><div class="d">${d.desc}</div>${meta.length ? `<div class="meta">${meta.join(' · ')}</div>` : ''}`;
@@ -192,11 +194,17 @@ function renderInfo() {
   if (d.workers) parts.push(`<div class="ip-row"><span>Workers</span><div class="workers">${Array.from({ length: d.workers }, (_, i) => `<div class="wdot ${i < b.workers.length ? 'on' : ''}"></div>`).join('')}</div></div>`);
   if (d.job) {
     const j = d.job;
-    if (j.kind === 'process') parts.push(`<div class="chain">${j.inAmt} ${RI(j.in)} → ${j.amt} ${RI(j.out)}</div>`);
+    if (j.kind === 'process') parts.push(`<div class="chain">${j.inAmt} ${RI(j.in)} → ${j.amt} ${RI(j.out)}${j.extra ? Object.keys(j.extra).map(r => ` + ${j.extra[r]} ${RI(r)}`).join('') : ''}</div>`);
+    if (j.kind === 'fish') parts.push(`<div class="chain">→ ${j.amt} ${RI(j.out)} per catch</div>`);
+    if (j.kind === 'sell') parts.push(`<div class="ip-desc">Sells anything the town has spare: ${Object.keys(TRADE_GOODS).map(r => `${RI(r)} over ${TRADE_GOODS[r]}`).join(', ')}.</div>`);
     if (j.kind === 'farm') { parts.push(`<div class="chain">→ ${j.amt} ${RI(j.out)} per harvest</div>`); parts.push(`<div class="ip-row"><span>${b.type === 'dairy' ? 'Cheese making' : 'Growth'}</span>${bar(b.growth, 'g')}</div>`); }
     if (j.kind === 'pie') { parts.push(`<div class="chain">${j.flour} ${RI('flour')} + ${j.fruitAmt} ${RI('apples')} → ${j.amt} ${RI('applepie')}</div><div class="chain">${j.flour} ${RI('flour')} + ${j.fruitAmt} ${RI('peaches')} → ${j.amt} ${RI('peachpie')}</div>`); parts.push(`<div class="ip-desc">Bakes whichever pie the granary has fewer of. Flour on the table: ${Math.floor(b.flour || 0)}.</div>`); }
     if (j.kind === 'extract' || j.kind === 'tree') parts.push(`<div class="chain">→ ${j.amt} ${RI(j.out)} per trip</div>`);
-    if (j.kind === 'inn') { parts.push(`<div class="ip-row"><span>Ale in barrels</span>${bar(b.ale / 14)}</div>`); parts.push(`<div class="ip-desc">Serves up to ${d.serves} villagers while ale lasts.</div>`); }
+    if (j.kind === 'inn') {
+      const fills = d.fills || ['ale'];
+      parts.push(`<div class="ip-row"><span>${d.feast ? 'Food on the tables' : d.heals ? 'Remedies' : 'Drink in barrels'}</span>${bar(b.ale / 14)}</div>`);
+      parts.push(`<div class="ip-desc">${d.feast ? `Feasts up to ${d.feast} villagers` : d.heals ? `Keeps ${d.heals} villagers healthy` : `Serves up to ${d.serves} villagers`} while there is ${fills.map(r => RI(r) + ' ' + RES[r].name.toLowerCase()).join(' or ')}.</div>`);
+    }
     if (j.kind === 'priest') parts.push(`<div class="ip-desc">Serves ${d.faith} villagers. Faith coverage: ${Math.round((SIM.cov.faith || 0) * 100)}% of your people.</div>`);
     if (j.kind === 'guard') parts.push(`<div class="ip-desc">Watchmen keep ${d.safety} villagers safe and add a little fear.</div>`);
     if (b.delivered) parts.push(`<div class="ip-row"><span>Delivered so far</span><span>${b.delivered}</span></div>`);
@@ -402,6 +410,10 @@ function helpHtml() {
     <li>Build a <b>Woodcutter's Hut</b> near trees, then <b>Apple Orchards</b> on any grassland.</li>
     <li>Find grey rock and build a <b>Stone Quarry</b>.</li>
     <li>Chain <b>Wheat Farm → Windmill → Bakery</b> for bread, add <b>Peach Orchards</b> and a <b>Pie Kitchen</b> for apple and peach pies, and <b>Hop Farm → Brewery → Inn</b> for ale.</li>
+    <li>More food: <b>Vegetable Gardens</b>, <b>Fishing Huts</b> by the lake, <b>Apiaries</b> for honey, and <b>Pig Farm → Butcher</b> for sausages and ham. Apples also make <b>cider</b> for the inns.</li>
+    <li>Crafts: <b>Sheep Farm → Weaver → Tailor</b> for fine clothes, <b>Butcher → Tannery</b> for leather, the <b>Chandler</b> for candles and the <b>Potter</b> for pots. A <b>Trading Post</b> sells whatever is spare.</li>
+    <li>Delights: a <b>Feast Hall</b> stocked with pies, ham and honey, a <b>Tiltyard</b>, a <b>Bathhouse</b>, and a <b>Healer</b> with herbs for fevers.</li>
+    <li>A <b>Bell Tower</b> calls your guards when trouble comes. <b>Stables</b> let the barracks train mounted knights.</li>
     <li>Build a <b>Chapel</b>, gardens and wells as your town grows.</li>
   </ol>
   <h3>Popularity</h3>

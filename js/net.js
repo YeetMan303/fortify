@@ -106,7 +106,7 @@ function workerTunic(w) {
 function snapshotUnits() {
   const r = (v) => Math.round(v * 20) / 20, out = [];
   for (const w of SIM.workers) if (!w.leaving) out.push([w.id, r(w.x), r(w.y), 0, 0, workerTunic(w), w.skin, w.hair, w.female ? 1 : 0, w.moving ? 1 : 0, w.anim === 'warm' ? 2 : w.anim === 'sit' ? 3 : w.anim === 'hammer' ? 4 : 0, w.carry && w.carry.res ? w.carry.res : 0]);
-  for (const s of SIM.soldiers) out.push([s.id, r(s.x), r(s.y), Math.round(s.z || 0), ({ spear: 1, archer: 2, sword: 4, guard: 5 })[s.kind] || 1, 0, s.skin, s.hair, 0, s.moving ? 1 : 0, 0, 0]);
+  for (const s of SIM.soldiers) out.push([s.id, r(s.x), r(s.y), Math.round(s.z || 0), ({ spear: 1, archer: 2, sword: 4, guard: 5, knight: 6 })[s.kind] || 1, 0, s.skin, s.hair, 0, s.moving ? 1 : 0, 0, 0]);
   if (SIM.king && SIM.keep) { const p = kingPos(); out.push([-1, r(p[0]), r(p[1]), Math.round(p[2]), 3, 0, 0, 0, 0, SIM.king.moving ? 1 : 0, 0, 0]); }
   return out;
 }
@@ -235,7 +235,7 @@ function makeCart(fromSlot, toSlot, res, amt, incoming) {
 function updateCart(c, dt) {
   c.t += dt;
   if (!c.path.length) { c.done = true; if (c.incoming) deliverTrade(c); return; }
-  const [nx, ny] = c.path[0], dx = nx + 0.5 - c.x, dy = ny + 0.5 - c.y, d = Math.hypot(dx, dy), st = 1.6 * dt;
+  const [nx, ny] = c.path[0], dx = nx + 0.5 - c.x, dy = ny + 0.5 - c.y, d = Math.hypot(dx, dy), st = (c.fast ? 2.6 : 1.6) * dt;
   if (Math.abs(dx - dy) > 0.01) c.face = dx - dy > 0 ? 1 : -1;
   if (d <= st) { c.x = nx + 0.5; c.y = ny + 0.5; c.path.shift(); } else { c.x += dx / d * st; c.y += dy / d * st; }
 }
@@ -245,14 +245,15 @@ function netSendTrade(res, amt) {
   if (!(amt > 0)) return 'Choose how much to send.';
   if (stockAvail(res) < amt) return `You do not have ${amt} ${res === 'gold' ? 'gold' : RES[res].name.toLowerCase()}.`;
   removeStock(res, amt);
-  makeCart(NET.slot, 1 - NET.slot, res, amt, false);
-  send({ t: 'trade', res, amt });
+  const fast = SIM.buildings.some(b => b.type === 'stables' && b.progress >= 1);
+  makeCart(NET.slot, 1 - NET.slot, res, amt, false).fast = fast;
+  send({ t: 'trade', res, amt, fast });
   notify(`A cart sets off with ${amt} ${res === 'gold' ? 'gold' : RES[res].name.toLowerCase()} for ${NET.other}.`, 'info');
   return null;
 }
 function incomingTrade(m) {
   if (m.res !== 'gold' && !RES[m.res]) return;
-  makeCart(1 - NET.slot, NET.slot, m.res, Math.max(0, Math.floor(m.amt)), true);
+  makeCart(1 - NET.slot, NET.slot, m.res, Math.max(0, Math.floor(m.amt)), true).fast = !!m.fast;
   notify(`${NET.other} has sent you ${m.amt} ${m.res === 'gold' ? 'gold' : RES[m.res].name.toLowerCase()}! A cart is on the road.`, 'good', 'trade-in');
 }
 function deliverTrade(c) {
@@ -275,7 +276,7 @@ function drawNetItem(g, it) {
   if (it.nu) {
     const u = it.nu, p = proj(u.dx, u.dy, u.dz), f = viewFace(u, p[0]);
     if (u.k === 3) { drawKing(g, p[0], p[1], { face: f, t: u.t, moving: u.moving }); return; }
-    if (u.k) { drawSoldier(g, p[0], p[1], { kind: ({ 2: 'archer', 4: 'sword', 5: 'guard' })[u.k] || 'spear', face: f, t: u.t, moving: u.moving, skin: u.skin, hair: u.hair, L: u.dz ? 1 : 0 }); return; }
+    if (u.k) { drawSoldier(g, p[0], p[1], { kind: ({ 2: 'archer', 4: 'sword', 5: 'guard', 6: 'knight' })[u.k] || 'spear', face: f, t: u.t, moving: u.moving, skin: u.skin, hair: u.hair, L: u.dz ? 1 : 0 }); return; }
     drawPerson(g, p[0], p[1], { id: u.id + 77777, tunic: u.tu, skin: u.skin, hair: u.hair, female: u.female, t: u.t, face: f, moving: u.moving, anim: u.moving ? 'walk' : u.an === 4 ? 'hammer' : 'idle', warm: u.an === 2, sit: u.an === 3, carry: u.carry || null });
     return;
   }

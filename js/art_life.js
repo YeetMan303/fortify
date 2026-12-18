@@ -547,6 +547,15 @@ function lfPerson(g, sx, sy, o) {
   }
 }
 function drawSoldier(g, sx, sy, o) {
+  if (o.kind === 'knight') {
+    // a warhorse in a blue and gold caparison, the knight riding high on its back
+    const f = o.face || 1;
+    drawHorse(g, sx, sy, f, o.t || 0, o.moving, '#4a3020');
+    g.fillStyle = '#2a4a8a'; g.beginPath(); g.moveTo(sx - 6.4 * f, sy - 10.6); g.lineTo(sx + 4.6 * f, sy - 10.6); g.lineTo(sx + 5.4 * f, sy - 5); g.lineTo(sx - 6.8 * f, sy - 5); g.closePath(); g.fill();
+    g.fillStyle = '#e8c860'; g.fillRect(sx - 6.8, sy - 5.6, 12.2, 0.7); g.beginPath(); g.arc(sx - 1, sy - 8, 1.2, 0, 7); g.fill();
+    g.save(); g.translate(sx - 0.6 * f, sy - 7.2); g.scale(LF_FIG, LF_FIG); lfSoldier(g, 0, 0, Object.assign({}, o, { kind: 'sword', knight: true, moving: false })); g.restore();
+    return;
+  }
   g.save(); g.translate(sx, sy); g.scale(LF_FIG, LF_FIG); lfSoldier(g, 0, 0, o); g.restore();
 }
 function lfSoldier(g, sx, sy, o) {
@@ -572,9 +581,9 @@ function lfSoldier(g, sx, sy, o) {
   }
   if (sword) {
     // mail coat, red surcoat with a white cross, great helm, sword and round shield
-    g.fillStyle = '#9a2a24'; g.fillRect(sx - 1.7, sh + 0.3, 3.4, hip - sh + 2.2);
-    g.fillStyle = '#6e1e1a'; g.fillRect(sx + 0.3, sh + 0.3, 1.4, hip - sh + 2.2);
-    g.fillStyle = '#e8e0d0'; g.fillRect(sx - 0.35, sh + 0.6, 0.7, hip - sh + 1.4); g.fillRect(sx - 1.4, sh + 1.8, 2.8, 0.7);
+    g.fillStyle = o.knight ? '#2a4a8a' : '#9a2a24'; g.fillRect(sx - 1.7, sh + 0.3, 3.4, hip - sh + 2.2);
+    g.fillStyle = o.knight ? '#1a3060' : '#6e1e1a'; g.fillRect(sx + 0.3, sh + 0.3, 1.4, hip - sh + 2.2);
+    g.fillStyle = o.knight ? '#e8c860' : '#e8e0d0'; g.fillRect(sx - 0.35, sh + 0.6, 0.7, hip - sh + 1.4); g.fillRect(sx - 1.4, sh + 1.8, 2.8, 0.7);
     g.fillStyle = '#4a3a2a'; g.fillRect(sx - 1.8, hip - 0.3, 3.6, 0.5);
     g.fillStyle = '#9aa0a6'; g.fillRect(hx - P.hr - 0.15, hy - P.hr - 0.4, (P.hr + 0.15) * 2, P.hr * 2 + 0.6);
     g.fillStyle = '#6a7076'; g.fillRect(hx + 0.2, hy - P.hr - 0.4, P.hr - 0.05, P.hr * 2 + 0.6);
@@ -657,6 +666,57 @@ function drawKing(g, sx, sy, o) {
 }
 
 // ---------- livestock ----------
+function drawPig(g, sx, sy, f, t, moving) {
+  g.fillStyle = 'rgba(20,14,6,0.3)'; g.beginPath(); g.ellipse(sx + 1, sy, 5, 1.7, 0, 0, 7); g.fill();
+  const lg = moving ? Math.sin(t * 10) * 0.8 : 0, root = moving ? 0 : (Math.sin(t * 0.9) > 0.3 ? 1 : 0);
+  g.lineCap = 'butt'; g.lineWidth = 1.1;
+  g.strokeStyle = '#a8706a'; for (const dx of [-2.4, 2.2]) { g.beginPath(); g.moveTo(sx + dx * f + 0.5, sy - 2.6); g.lineTo(sx + dx * f + 0.5 - lg * f, sy - 0.3); g.stroke(); }
+  g.strokeStyle = '#c8867a'; for (const dx of [-3, 1.6]) { g.beginPath(); g.moveTo(sx + dx * f, sy - 2.6); g.lineTo(sx + dx * f + lg * f, sy); g.stroke(); }
+  g.lineCap = 'round';
+  g.fillStyle = '#d8968a'; g.beginPath(); g.ellipse(sx, sy - 3.8, 4.6, 2.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#eab0a2'; g.beginPath(); g.ellipse(sx - 0.6 * f, sy - 4.8, 3.6, 1.2, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(90,60,40,0.35)'; g.beginPath(); g.ellipse(sx - 1.5 * f, sy - 3, 2, 1, 0, 0, 7); g.fill(); // a bit of mud
+  const hx = sx + 4.4 * f, hy = sy - 3.9 + root * 1.4;
+  g.fillStyle = '#d8968a'; g.beginPath(); g.ellipse(hx, hy, 1.9, 1.7, 0, 0, 7); g.fill();
+  g.fillStyle = '#c87a70'; g.beginPath(); g.ellipse(hx + 1.6 * f, hy + 0.5, 0.9, 0.8, 0, 0, 7); g.fill();
+  g.fillStyle = '#c87a70'; g.beginPath(); g.moveTo(hx - 0.6 * f, hy - 1.4); g.lineTo(hx + 0.4 * f, hy - 2.8); g.lineTo(hx + 0.8 * f, hy - 1.2); g.fill();
+  g.strokeStyle = '#c87a70'; g.lineWidth = 0.5; g.beginPath(); g.arc(sx - 4.8 * f, sy - 4.6, 0.8, 0, 5); g.stroke();
+}
+function drawSheep(g, sx, sy, f, t, moving) {
+  g.fillStyle = 'rgba(20,14,6,0.3)'; g.beginPath(); g.ellipse(sx + 1, sy, 5, 1.7, 0, 0, 7); g.fill();
+  const lg = moving ? Math.sin(t * 9) * 0.9 : 0, graze = moving ? 0 : (Math.sin(t * 0.6 + 1) > 0 ? 1 : 0);
+  g.lineCap = 'butt'; g.lineWidth = 0.9; g.strokeStyle = '#2a2420';
+  for (const dx of [-2.4, 2.0]) { g.beginPath(); g.moveTo(sx + dx * f + 0.5, sy - 3); g.lineTo(sx + dx * f + 0.5 - lg * f, sy - 0.3); g.stroke(); }
+  for (const dx of [-2.9, 1.4]) { g.beginPath(); g.moveTo(sx + dx * f, sy - 3); g.lineTo(sx + dx * f + lg * f, sy); g.stroke(); }
+  g.lineCap = 'round';
+  // fleece: a cloud of puffs, lit from the upper left
+  const puffs = [[-2.6, -4.6, 2.1], [-0.6, -5.4, 2.3], [1.5, -5.0, 2.1], [-1.6, -3.6, 2.0], [0.8, -3.6, 2.1], [2.6, -4.2, 1.6]];
+  g.fillStyle = '#cfc6b4'; for (const [dx, dy, r] of puffs) { g.beginPath(); g.arc(sx + dx * f, sy + dy + 0.5, r, 0, 7); g.fill(); }
+  g.fillStyle = '#f0ebe0'; for (const [dx, dy, r] of puffs) { g.beginPath(); g.arc(sx + dx * f - 0.4, sy + dy - 0.2, r * 0.8, 0, 7); g.fill(); }
+  const hx = sx + 4.2 * f, hy = sy - 5 + graze * 2.6;
+  g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(hx, hy, 1.5, 1.9, 0.4 * f, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(hx - 1.2 * f, hy - 0.8, 1.2, 0.5, 0, 0, 7); g.fill();
+}
+function drawHorse(g, sx, sy, f, t, moving, coat) {
+  coat = coat || '#6a4428';
+  const mane = shade(coat, 0.45);
+  g.fillStyle = 'rgba(20,14,6,0.3)'; g.beginPath(); g.ellipse(sx + 1, sy, 8, 2.4, 0, 0, 7); g.fill();
+  const lg = moving ? Math.sin(t * 11) * 1.8 : 0;
+  g.lineCap = 'butt'; g.lineWidth = 1.3;
+  g.strokeStyle = shade(coat, 0.62); for (const dx of [-4.4, 4.0]) { g.beginPath(); g.moveTo(sx + dx * f + 0.6, sy - 7); g.lineTo(sx + dx * f + 0.6 - lg * f, sy - 0.4); g.stroke(); }
+  g.strokeStyle = shade(coat, 0.85); for (const dx of [-5.0, 3.2]) { g.beginPath(); g.moveTo(sx + dx * f, sy - 7); g.lineTo(sx + dx * f + lg * f, sy); g.stroke(); }
+  g.fillStyle = '#2a2018'; for (const dx of [-5.0, 3.2]) g.fillRect(sx + dx * f + lg * f - 0.8, sy - 0.8, 1.6, 0.9);
+  g.lineCap = 'round';
+  g.fillStyle = coat; g.beginPath(); g.ellipse(sx - 0.3 * f, sy - 8.6, 7, 3.2, 0, 0, 7); g.fill();
+  g.fillStyle = shade(coat, 1.22); g.beginPath(); g.ellipse(sx - 0.9 * f, sy - 9.9, 5.6, 1.4, 0, 0, 7); g.fill();
+  g.fillStyle = shade(coat, 0.7); g.beginPath(); g.ellipse(sx + 0.3, sy - 6.9, 5.6, 1.3, 0, 0, Math.PI); g.fill();
+  g.strokeStyle = mane; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx - 6.8 * f, sy - 9.6); g.quadraticCurveTo(sx - 9 * f, sy - 7, sx - 8.2 * f + Math.sin(t * 2.5) * 0.6, sy - 3.4); g.stroke();
+  g.fillStyle = coat; g.beginPath(); g.moveTo(sx + 4.2 * f, sy - 10.8); g.lineTo(sx + 7.6 * f, sy - 15.8); g.lineTo(sx + 9.4 * f, sy - 14.4); g.lineTo(sx + 6.6 * f, sy - 7.4); g.closePath(); g.fill();
+  g.fillStyle = shade(coat, 1.05); g.beginPath(); g.ellipse(sx + 9.4 * f, sy - 14.4, 2.7, 1.5, 0.55 * f, 0, 7); g.fill();
+  g.fillStyle = shade(coat, 0.55); g.beginPath(); g.arc(sx + 11.2 * f, sy - 13.2, 1, 0, 7); g.fill();
+  g.strokeStyle = mane; g.lineWidth = 1.2; g.beginPath(); g.moveTo(sx + 4.4 * f, sy - 11); g.lineTo(sx + 7.8 * f, sy - 16.2); g.stroke();
+  g.fillStyle = mane; g.beginPath(); g.moveTo(sx + 8 * f, sy - 15.8); g.lineTo(sx + 8.2 * f, sy - 17.6); g.lineTo(sx + 8.9 * f, sy - 15.6); g.fill();
+}
 function drawCow(g, sx, sy, f, t, moving) {
   g.fillStyle = 'rgba(20,14,6,0.3)'; g.beginPath(); g.ellipse(sx + 1, sy, 7, 2.2, 0, 0, 7); g.fill();
   const lg = moving ? Math.sin(t * 8) * 1.2 : 0, graze = moving ? 0 : (Math.sin(t * 0.7) > 0.2 ? 1 : 0);

@@ -114,6 +114,11 @@ function canPlace(type, x, y) {
   if (type === 'stairs' && !stairsDir(x, y)) return { ok: false, reason: 'Stairs must be built against a stone wall' };
   if (d.terrain === 'rock' && rock < Math.ceil(n * 0.55)) return { ok: false, reason: 'A quarry must sit on grey rock' };
   if (d.terrain === 'iron' && iron < Math.ceil(n * 0.75)) return { ok: false, reason: 'An iron mine must sit on red iron deposits' };
+  if (d.terrain === 'shore') {
+    let wet = false;
+    for (let ty = y - 2; ty < y + d.h + 2 && !wet; ty++) for (let tx = x - 2; tx < x + d.w + 2; tx++) { if (tx >= 0 && ty >= 0 && tx < MAP && ty < MAP && W.terr[idx(tx, ty)] === T.WATER) { wet = true; break; } }
+    if (!wet) return { ok: false, reason: 'A fishing hut must be built right beside a lake' };
+  }
   if (d.terrain === 'meadow' && meadow < Math.ceil(n * 0.66)) return { ok: false, reason: 'Farms need grassland, not dirt, sand, rock or water' };
   if (!d.terrain && d.cat !== 'castle' && type !== 'path' && (rock + iron) > 0) return { ok: false, reason: 'Ground is too rocky' };
   if (!canAfford(d.cost)) {
@@ -145,7 +150,7 @@ function placeBuilding(type, x, y, opts) {
     if (d.terrain !== 'rock' && d.terrain !== 'iron') W.rockDecor[i] = 0;
   }
   if (d.terrain === 'rock' || d.terrain === 'iron') for (const [tx, ty] of footprintTiles(type, x, y)) W.rockDecor[idx(tx, ty)] = 0;
-  if (type === 'dairy') b.cows = [0, 1, 2].map(() => ({ x: x + 1 + rand() * 3, y: y + 1 + rand() * 3, tx: 0, ty: 0, t: rand() * 5, f: 1, moving: false }));
+  if (d.animals) b.cows = Array.from({ length: { cow: 3, pig: 4, sheep: 5 }[d.animals] || 3 }, () => ({ k: d.animals, x: x + 1 + rand() * 3, y: y + 1 + rand() * 3, tx: 0, ty: 0, t: rand() * 5, f: 1, moving: false }));
   // workers standing inside a new solid building step out
   for (const w of SIM.workers) { if (!walkable(Math.floor(w.x), Math.floor(w.y))) { w.path = []; if (w.tasks[0]) w.tasks[0].started = false; } }
   return b;
@@ -186,7 +191,7 @@ function releaseResv(w) {
   w.resv = [];
 }
 function cancelPlan(w) { releaseResv(w); releaseHaul(w); w.tasks = []; w.path = []; w.moving = false; w.anim = 'idle'; }
-const TRADES = { poleturner: 'Pole Turner', fletcher: 'Fletcher', blacksmith: 'Blacksmith', woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', peachorchard: 'Peach Farmer', piekitchen: 'Pie Baker', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
+const TRADES = { poleturner: 'Pole Turner', fletcher: 'Fletcher', blacksmith: 'Blacksmith', woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', peachorchard: 'Peach Farmer', piekitchen: 'Pie Baker', veggarden: 'Gardener', apiary: 'Beekeeper', herbgarden: 'Herbalist', pigfarm: 'Swineherd', sheepfarm: 'Shepherd', fishinghut: 'Fisherman', ciderpress: 'Cider Maker', butcher: 'Butcher', feasthall: 'Cook', potter: 'Potter', candlemaker: 'Chandler', tannery: 'Tanner', weaver: 'Weaver', tailor: 'Tailor', tradingpost: 'Merchant', healer: 'Healer', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
 function assign(w, b) {
   cancelPlan(w); w.job = b.id; b.workers.push(w.id);
   // he walks over from the fire in his own clothes and changes into his work garb on arrival
@@ -276,7 +281,7 @@ function planJob(w, b) {
       b.status = 'Working';
       return [
         { t: 'goB', b: b.id },
-        { t: 'work', dur: j.work, anim: 'dig', b: b.id, done: (w) => { w.carry = { res: j.out, amt: j.amt }; } },
+        { t: 'work', dur: j.work, anim: j.anim || 'dig', b: b.id, done: (w) => { w.carry = { res: j.out, amt: j.amt }; } },
         { t: 'deliver' },
       ];
     case 'farm': {
@@ -289,7 +294,7 @@ function planJob(w, b) {
           { t: 'deliver' },
         ];
       }
-      b.status = 'Tending the ' + (b.type === 'dairy' ? 'herd' : (b.type === 'orchard' || b.type === 'peachorchard') ? 'trees' : 'crop');
+      b.status = ({ dairy: 'Tending the herd', pigfarm: 'Feeding the pigs', sheepfarm: 'Minding the flock', apiary: 'Tending the hives', orchard: 'Tending the trees', peachorchard: 'Tending the trees' })[b.type] || 'Tending the crop';
       return [
         { t: 'goB', b: b.id, inside: true, tile },
         { t: 'work', dur: 3.5, anim: 'tend', b: b.id, done: () => { b.growth = Math.min(1, b.growth + 3.5 / j.grow * farmMult()); } },
@@ -299,7 +304,7 @@ function planJob(w, b) {
       return [
         { t: 'fetch', res: j.in, amt: j.inAmt, b: b.id },
         { t: 'goB', b: b.id },
-        { t: 'work', dur: j.work, anim: b.type === 'mill' ? 'idle' : 'hammer', b: b.id, start: () => { w.carry = null; b.status = 'Working'; }, done: (w) => { w.carry = { res: j.out, amt: j.amt }; } },
+        { t: 'work', dur: j.work, anim: b.type === 'mill' ? 'idle' : 'hammer', b: b.id, start: () => { w.carry = null; b.status = 'Working'; }, done: (w) => { w.carry = { res: j.out, amt: j.amt }; if (j.extra) for (const r in j.extra) addStock(r, j.extra[r]); } },
         { t: 'deliver' },
       ];
     case 'pie': {
@@ -320,16 +325,49 @@ function planJob(w, b) {
         { t: 'deliver' },
       ];
     }
-    case 'inn':
+    case 'inn': {
+      // inns, feast halls and healers keep a store (b.ale) of whatever they serve
+      const fills = d.fills || ['ale'], what = d.feast ? 'feasts' : d.heals ? 'remedies' : 'drink';
       if (b.ale < 10) {
-        return [
-          { t: 'fetch', res: 'ale', amt: 4, b: b.id },
+        const have = fills.filter(r => stockAvail(r) >= 1).sort((a, c) => stockAvail(c) - stockAvail(a));
+        if (have.length) return [
+          { t: 'fetch', res: have[0], amt: 4, b: b.id },
           { t: 'goB', b: b.id },
-          { t: 'fn', f: (w) => { if (w.carry && w.carry.res === 'ale') { b.ale += w.carry.amt; w.carry = null; } } },
+          { t: 'fn', f: (w) => { if (w.carry && fills.includes(w.carry.res)) { b.ale += w.carry.amt; w.carry = null; } } },
         ];
+        if (b.ale <= 0.05) { b.status = 'Waiting for ' + fills.map(r => RES[r].name.toLowerCase()).join(' or '); return [{ t: 'goB', b: b.id }, { t: 'wait', dur: 4, anim: 'idle' }]; }
       }
-      b.status = 'Serving ale';
+      b.status = d.feast ? 'Laying the tables' : d.heals ? 'Tending the sick' : 'Serving drink';
+      if (d.heals && rand() < 0.4) {
+        const houses = SIM.buildings.filter(h => BUILDINGS[h.type].housing && h.progress >= 1 && h.type !== 'keep');
+        if (houses.length) return [{ t: 'goB', b: pick(houses).id }, { t: 'wait', dur: 2.5, anim: 'idle' }, { t: 'goB', b: b.id }];
+      }
       return [{ t: 'goB', b: b.id }, { t: 'work', dur: 5, anim: 'idle', b: b.id }];
+    }
+    case 'fish': {
+      // walk to the water's edge, cast a line, bring the catch home
+      const spot = shoreSpot(b);
+      b.status = 'Fishing';
+      return [
+        spot ? { t: 'goT', x: spot[0], y: spot[1] } : { t: 'goB', b: b.id },
+        { t: 'wait', dur: j.work, anim: 'idle' },
+        { t: 'fn', f: (w) => { w.carry = { res: j.out, amt: j.amt }; } },
+        { t: 'deliver' },
+      ];
+    }
+    case 'sell': {
+      let best = null, bs = 3;
+      for (const r in TRADE_GOODS) { const spare = stockAvail(r) - TRADE_GOODS[r]; if (spare > bs) { bs = spare; best = r; } }
+      if (!best || SIM.settings.creative) { b.status = 'Nothing spare to sell'; return [{ t: 'goB', b: b.id }, { t: 'wait', dur: 5, anim: 'idle' }]; }
+      const amt = Math.min(8, Math.floor(bs));
+      return [
+        { t: 'fetch', res: best, amt, b: b.id },
+        { t: 'goB', b: b.id },
+        { t: 'work', dur: 3, anim: 'idle', b: b.id, start: () => { b.status = 'Selling ' + RES[best].name.toLowerCase(); }, done: (w) => {
+          if (w.carry && w.carry.res === best) { const g = marketPrice(best, true) * w.carry.amt; SIM.gold += g; if (SIM.ledger) SIM.ledger.tradeIn = (SIM.ledger.tradeIn || 0) + g; w.carry = null; }
+        } },
+      ];
+    }
     case 'priest': {
       b.status = 'Holding services';
       const houses = SIM.buildings.filter(h => BUILDINGS[h.type].housing && h.progress >= 1 && h.type !== 'keep');
@@ -358,6 +396,19 @@ function planJob(w, b) {
 }
 // Villagers without work stand in a ring around the gathering fire, warming their hands,
 // and are sent straight from there when a building needs hands.
+function shoreSpot(b) {
+  const d = BUILDINGS[b.type];
+  if (b.shore && walkable(b.shore[0], b.shore[1])) return b.shore;
+  let best = null, bd = 1e9;
+  for (let ty = b.y - 4; ty < b.y + d.h + 4; ty++) for (let tx = b.x - 4; tx < b.x + d.w + 4; tx++) {
+    if (tx < 1 || ty < 1 || tx >= MAP - 1 || ty >= MAP - 1 || !walkable(tx, ty) || W.terr[idx(tx, ty)] === T.WATER) continue;
+    const wet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => W.terr[idx(tx + dx, ty + dy)] === T.WATER);
+    if (!wet) continue;
+    const e = dist(tx, ty, b.x + d.w / 2, b.y + d.h / 2) + rand() * 1.5;
+    if (e < bd) { bd = e; best = [tx, ty]; }
+  }
+  b.shore = best; return best;
+}
 function fireSlot(w) {
   const c = SIM.camp;
   const ring = SIM.workers.filter(q => !q.job && !q.leaving && !q.mason && !q.carry).sort((a, b) => a.id - b.id);
@@ -560,14 +611,17 @@ function updateWorker(w, dt) {
 // ---------- governance ----------
 function computeCoverage() {
   const pop = Math.max(1, population());
-  let faith = 0, ale = 0, decor = 0, health = 0, safety = 0, fort = 0, fear = 0, prestige = 0;
+  let faith = 0, ale = 0, decor = 0, health = 0, safety = 0, fort = 0, fear = 0, prestige = 0, feast = 0;
+  const lit = stockAvail('candles') >= 1 && !SIM.settings.creative ? 1.3 : 1;
   for (const b of SIM.buildings) {
     if (b.progress < 1) continue;
     const d = BUILDINGS[b.type];
     if (b.type === 'keep') { const kt = KEEP_TIERS[b.tier || 0]; fort += kt.fort; prestige += kt.prestige; continue; }
     const staffed = !d.workers || b.workers.length > 0, cm = condMult(b);
-    if (d.faith && staffed) faith += d.faith * (b.workers.length / d.workers) * cm;
+    if (d.faith && staffed) faith += d.faith * (b.workers.length / d.workers) * cm * lit;
     if (d.serves && staffed && b.ale > 0.05) ale += d.serves * cm;
+    if (d.feast && staffed && b.ale > 0.05) feast += d.feast * cm;
+    if (d.heals && staffed && b.ale > 0.05) health += d.heals * cm;
     if (d.amenity) decor += d.amenity * cm;
     if (d.health) health += d.health * cm;
     if (d.safety && staffed) safety += d.safety * cm;
@@ -580,7 +634,8 @@ function computeCoverage() {
   C.faith = Math.min(1, faith / pop); C.ale = Math.min(1, ale / pop);
   C.decor = Math.min(1, decor / (pop * 0.35)); C.health = Math.min(1, health / pop);
   C.guard = Math.min(1, safety / pop); C.fort = Math.min(1, fort / (pop * 0.25 + 4));
-  C.fear = fear / (pop * 0.3 + 3); C.prestige = prestige;
+  C.fear = fear / (pop * 0.3 + 3); C.prestige = prestige; C.feast = Math.min(1, feast / pop); C.feastCap = feast; C.lit = lit > 1;
+  C.clothed = SIM.clothed || 0;
   C.faithCap = faith; C.aleCap = ale; C.decorPts = decor; C.healthCap = health; C.fearPts = fear;
 }
 function computeReputation(dt) {
@@ -616,8 +671,10 @@ function computeReputation(dt) {
   let evB = 0;
   for (const e of SIM.events) { const ev = EVENTS.find(q => q.id === e.id); if (ev && ev.happy) evB += ev.happy; }
   if (SIM.festival > 0) evB += 12;
+  if (C.feast > 0) F.push({ name: 'Feasts', w: 0, s: 0, c: 10 * C.feast, tip: `Feast halls fill ${Math.round(C.feast * 100)}% of bellies`, mod: true });
+  if (C.clothed > 0) F.push({ name: 'Fine clothes', w: 0, s: 0, c: 6 * C.clothed, tip: 'The tailors keep your people well dressed', mod: true });
   if (evB) F.push({ name: 'Events', w: 0, s: 0, c: evB, tip: 'Festivals and happenings', mod: true });
-  target = clamp(target + hoursMod - fearPen + evB, 0, 100);
+  target = clamp(target + hoursMod - fearPen + evB + 10 * (C.feast || 0) + 6 * (C.clothed || 0), 0, 100);
   SIM.factors = F; SIM.happyTarget = target;
   const k = (days) => 1 - Math.exp(-dt / (DAY_SECONDS * days));
   const R = SIM.rep;
@@ -679,13 +736,24 @@ function economy(dt) {
   SIM.gold += g; SIM.ledger.taxIn += g;
   // inns pour ale
   let toServe = pop;
+  let toFeast = pop, toHeal = pop;
   for (const b of SIM.buildings) {
     const d = BUILDINGS[b.type];
-    if (!d.serves || b.progress < 1 || !b.workers.length || b.ale <= 0) continue;
-    const served = Math.min(d.serves, toServe); toServe -= served;
-    b.ale = Math.max(0, b.ale - served * 0.045 * f);
-    if (b.ale <= 0) b.status = 'Out of ale';
+    if (!(d.serves || d.feast || d.heals) || b.progress < 1 || !b.workers.length || b.ale <= 0) continue;
+    let n;
+    if (d.serves) { n = Math.min(d.serves, toServe); toServe -= n; b.ale = Math.max(0, b.ale - n * 0.045 * f); }
+    else if (d.feast) { n = Math.min(d.feast, toFeast); toFeast -= n; b.ale = Math.max(0, b.ale - n * 0.06 * f); }
+    else { n = Math.min(d.heals, toHeal); toHeal -= n; b.ale = Math.max(0, b.ale - n * 0.03 * f); }
+    if (b.ale <= 0) b.status = d.serves ? 'Out of drink' : d.feast ? 'The tables are bare' : 'Out of herbs';
   }
+  // fine clothes wear out; candles burn down
+  if (!SIM.settings.creative) {
+    const wantC = pop * 0.025 * f; SIM.clothAcc = (SIM.clothAcc || 0) + wantC;
+    const haveC = stockAvail('clothes');
+    SIM.clothed = clamp(haveC / Math.max(1, pop * 0.15), 0, 1);
+    if (SIM.clothAcc >= 1 && haveC >= 1) { removeStock('clothes', 1); SIM.clothAcc -= 1; } else if (haveC < 1) SIM.clothAcc = Math.min(SIM.clothAcc, 1);
+    if (SIM.buildings.some(b => BUILDINGS[b.type].faith && b.progress >= 1)) { SIM.candleAcc = (SIM.candleAcc || 0) + pop * 0.02 * f; if (SIM.candleAcc >= 1 && stockAvail('candles') >= 1) { removeStock('candles', 1); SIM.candleAcc -= 1; } else if (stockAvail('candles') < 1) SIM.candleAcc = Math.min(SIM.candleAcc, 1); }
+  } else SIM.clothed = 1;
 }
 
 function migration(dt) {
@@ -990,6 +1058,7 @@ function recruitSoldier(kind, bk) {
   const T0 = SOLDIER_TYPES[kind], at = T0.at || 'barracks', creative = SIM.settings.creative;
   if (!bk || bk.type !== at) bk = SIM.buildings.find(b => b.type === at && b.progress >= 1);
   if (!bk) return at === 'guardhouse' ? 'Build a guardhouse first.' : 'Build a barracks first.';
+  if (T0.needs && !SIM.buildings.some(b => b.type === T0.needs && b.progress >= 1)) return `Build ${BUILDINGS[T0.needs].name.toLowerCase()} first.`;
   if (!creative && soldierCount(at) >= soldierCap(at)) return at === 'guardhouse' ? 'The guardhouse is full. Build another.' : 'Your barracks are full. Build another.';
   const idle = SIM.workers.filter(w => !w.job && !w.leaving && !w.carry && !w.mason);
   if (!idle.length && !creative) return 'No idle villager is free to take up arms.';
@@ -1128,7 +1197,7 @@ function updateSoldier(s, dt) {
     // a wall knocked down under their feet
     if (nl && !rampartB(nx, ny)) { s.path = []; s.L = 0; s.z = 0; return; }
     const dx = tx - s.x, dy = ty - s.y, d = Math.sqrt(dx * dx + dy * dy);
-    const sp = 1.9 * (!nl && W.terr[idx(clamp(Math.floor(s.x), 0, MAP - 1), clamp(Math.floor(s.y), 0, MAP - 1))] === T.PATH ? 1.4 : 1);
+    const sp = (s.kind === 'knight' ? 3.0 : 1.9) * (!nl && W.terr[idx(clamp(Math.floor(s.x), 0, MAP - 1), clamp(Math.floor(s.y), 0, MAP - 1))] === T.PATH ? 1.4 : 1);
     const step = sp * dt;
     s.moving = true;
     const sdx = dx - dy; if (Math.abs(sdx) > 0.01) s.face = sdx > 0 ? 1 : -1;
