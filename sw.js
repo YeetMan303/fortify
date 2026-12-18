@@ -1,6 +1,6 @@
 // Keeps a copy of the game on this computer, so it opens quickly and single player works without internet.
 // Bump VERSION whenever the game's files change, so players get the new version.
-const VERSION = 'fortify-4';
+const VERSION = 'fortify-5';
 const FILES = [
   './',
   'index.html',

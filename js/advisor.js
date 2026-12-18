@@ -92,7 +92,8 @@ function advisorInit() {
   // Aldous sits in the bottom console, beside Demolish and Keep; his speech bubble rises above it
   const dock = $('#adv-dock'); if (dock) dock.appendChild($('#adv-face'));
   $('#adv-face img').src = advisorPortrait();
-  $('#adv-face').addEventListener('click', () => { playSound('click'); if (ADV.open && ADV.done) { ADV.open = false; renderAdvisor(); } else { ADV.open = true; if (ADV.done) advisorTip(); renderAdvisor(); } });
+  // clicking Aldous opens his bubble, and clicking him again always closes it (tutorial included)
+  $('#adv-face').addEventListener('click', () => { playSound('click'); if (ADV.open) { ADV.open = false; ADV.hush = !ADV.done; renderAdvisor(); } else { ADV.open = true; ADV.hush = false; if (ADV.done) advisorTip(); renderAdvisor(); } });
   $('#adv-btns').addEventListener('click', (e) => {
     const a = e.target.dataset.a; if (!a) return; playSound('click');
     if (a === 'next') advanceTutorial();
@@ -107,7 +108,6 @@ function advisorStart(isNew) {
   advisorInit();
   ADV.done = !isNew || localStorage.getItem('fortify_tut_done') === '1';
   ADV.step = 0; ADV.said = {}; ADV.open = !ADV.done; ADV.text = '';
-  if (ADV.done) advisorSay('adv_welcome_back', 'Welcome back, my lord. Click me if you need counsel.', true);
   renderAdvisor();
 }
 function advanceTutorial() {
@@ -117,13 +117,19 @@ function advanceTutorial() {
 }
 function advisorSay(id, text, quiet) {
   if (advisorOff()) return;
-  ADV.text = text; ADV.textId = id; ADV.lastSay = SIM.t; ADV.open = true;
+  // after the tutorial, Aldous keeps quiet unless you click him (warnings arrive as notices instead)
+  if (ADV.done && id !== 'tip') return;
+  ADV.text = text; ADV.textId = id; ADV.lastSay = SIM.t; ADV.open = true; ADV.openedAt = performance.now();
   if (!quiet) { const el = $('#adv-face'); if (el) { el.classList.remove('talk'); void el.offsetWidth; el.classList.add('talk'); } }
   // a recorded line plays if one has been added under this id (none are recorded yet)
   if (typeof SAMPLES !== 'undefined' && SAMPLES['vo_' + id]) playSample('vo_' + id);
   renderAdvisor();
 }
-function advisorTip() { advisorSay('tip', IDLE_TIPS[ADV.tipI++ % IDLE_TIPS.length], true); }
+function advisorTip() {
+  // clicked: the most pressing matter first, otherwise a general tip
+  for (const [, text, test] of COUNSEL) { let hit = false; try { hit = test(); } catch (e) { } if (hit) return advisorSay('tip', text, true); }
+  advisorSay('tip', IDLE_TIPS[ADV.tipI++ % IDLE_TIPS.length], true);
+}
 function renderAdvisor() {
   const el = $('#advisor'); if (!el) return;
   el.classList.toggle('hidden', UI.titleOpen || advisorOff());
@@ -132,7 +138,7 @@ function renderAdvisor() {
   if (advisorOff()) { document.querySelectorAll('.card.tut-glow,#cats button.tut-glow').forEach(n => n.classList.remove('tut-glow')); return; }
   const b = $('#adv-bubble');
   document.querySelectorAll('.card.tut-glow,#cats button.tut-glow').forEach(n => n.classList.remove('tut-glow'));
-  if (!ADV.open) { b.classList.add('hidden'); return; }
+  if (!ADV.open || (ADV.done && !ADV.text)) { b.classList.add('hidden'); return; }
   b.classList.remove('hidden');
   if (!ADV.done) {
     const s = TUTORIAL[ADV.step];
@@ -156,7 +162,8 @@ function advisorTick(dt) {
     renderAdvisor(); // keeps the card glow on as categories change
     return;
   }
-  // counsel: say the most urgent line, each at most once every two minutes
+  // counsel: when clicked, he gives the most urgent line (see advisorTip); he never pipes up on his own
+  if (ADV.done) { if (ADV.open && (performance.now() - (ADV.openedAt || 0)) > 9000) { ADV.open = false; renderAdvisor(); } return; }
   for (const [id, text, test] of COUNSEL) {
     let hit = false; try { hit = test(); } catch (e) { }
     if (hit && (ADV.said[id] === undefined || SIM.t - ADV.said[id] > 120) && SIM.t - ADV.lastSay > 15) { ADV.said[id] = SIM.t; advisorSay(id, text); return; }
