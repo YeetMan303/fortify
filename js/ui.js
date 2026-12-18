@@ -397,7 +397,7 @@ function helpHtml() {
   <h3>Getting started</h3>
   <ol>
     <li>Build a few <b>Hovels</b> (Settlement) so newcomers have somewhere to live.</li>
-    <li>Build a <b>Woodcutter's Hut</b> near trees, then <b>Apple Orchards</b> on bright fertile meadow.</li>
+    <li>Build a <b>Woodcutter's Hut</b> near trees, then <b>Apple Orchards</b> on any grassland.</li>
     <li>Find grey rock and build a <b>Stone Quarry</b>.</li>
     <li>Chain <b>Wheat Farm → Windmill → Bakery</b> for bread, and <b>Hop Farm → Brewery → Inn</b> for ale.</li>
     <li>Build a <b>Chapel</b>, gardens and wells as your town grows.</li>

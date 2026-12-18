@@ -100,7 +100,7 @@ function canPlace(type, x, y) {
     const i = idx(tx, ty), t = W.terr[i];
     if (t === T.WATER) return { ok: false, reason: 'Cannot build on water' };
     if (W.occ[i]) return { ok: false, reason: 'Something is already built here' };
-    if (t === T.ROCK) rock++; if (t === T.IRON) iron++; if (t === T.MEADOW) meadow++;
+    if (t === T.ROCK) rock++; if (t === T.IRON) iron++; if (t === T.MEADOW || t === T.GRASS) meadow++; // farms take any grassland
     if (type === 'path' && t === T.PATH) return { ok: false, reason: 'Already a road' };
     if (type !== 'path' && inPlaza(tx, ty)) return { ok: false, reason: 'Keep the castle courtyard clear' };
   }
@@ -114,7 +114,7 @@ function canPlace(type, x, y) {
   if (type === 'stairs' && !stairsDir(x, y)) return { ok: false, reason: 'Stairs must be built against a stone wall' };
   if (d.terrain === 'rock' && rock < Math.ceil(n * 0.55)) return { ok: false, reason: 'A quarry must sit on grey rock' };
   if (d.terrain === 'iron' && iron < Math.ceil(n * 0.75)) return { ok: false, reason: 'An iron mine must sit on red iron deposits' };
-  if (d.terrain === 'meadow' && meadow < Math.ceil(n * 0.66)) return { ok: false, reason: 'Farms need fertile meadow (bright green)' };
+  if (d.terrain === 'meadow' && meadow < Math.ceil(n * 0.66)) return { ok: false, reason: 'Farms need grassland, not dirt, sand, rock or water' };
   if (!d.terrain && d.cat !== 'castle' && type !== 'path' && (rock + iron) > 0) return { ok: false, reason: 'Ground is too rocky' };
   if (!canAfford(d.cost)) {
     const miss = Object.keys(d.cost).filter(r => stockAvail(r) < d.cost[r]).map(r => (r === 'gold' ? 'gold' : RES[r].name.toLowerCase()));

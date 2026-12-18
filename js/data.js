@@ -106,13 +106,13 @@ const BUILDINGS = {
 
   // ---- Farms ----
   orchard: { name: 'Apple Orchard', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 6 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 6,
-               job: { kind: 'farm', out: 'apples', amt: 8, grow: 18 }, desc: 'Grows apples. Needs fertile meadow.' },
+               job: { kind: 'farm', out: 'apples', amt: 8, grow: 18 }, desc: 'Grows apples. Builds on any grassland.' },
   dairy: { name: 'Dairy Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 10 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
-               job: { kind: 'farm', out: 'cheese', amt: 7, grow: 20 }, desc: 'Cows give milk for cheese. Needs fertile meadow.' },
+               job: { kind: 'farm', out: 'cheese', amt: 7, grow: 20 }, desc: 'Cows give milk for cheese. Builds on any grassland.' },
   wheatfarm: { name: 'Wheat Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 15 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
-               job: { kind: 'farm', out: 'wheat', amt: 8, grow: 18 }, desc: 'Grows wheat for the mill. Needs fertile meadow.' },
+               job: { kind: 'farm', out: 'wheat', amt: 8, grow: 18 }, desc: 'Grows wheat for the mill. Builds on any grassland.' },
   hopfarm: { name: 'Hop Farm', cat: 'farm', w: 5, h: 5, aw: 3, ah: 3, cost: { wood: 15 }, workers: 1, terrain: 'meadow', farm: true, buildTime: 8,
-               job: { kind: 'farm', out: 'hops', amt: 6, grow: 18 }, desc: 'Grows hops for the brewery. Needs fertile meadow.' },
+               job: { kind: 'farm', out: 'hops', amt: 6, grow: 18 }, desc: 'Grows hops for the brewery. Builds on any grassland.' },
 
   // ---- Food & drink ----
   mill: { name: 'Windmill', cat: 'food', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 20 }, workers: 1, buildTime: 10,

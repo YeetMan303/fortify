@@ -263,7 +263,7 @@ function render(ctx, vw, vh, dpr, ui) {
   // placement overlays (terrain highlighting)
   if (ui.tool && ui.tool.type) {
     const d = BUILDINGS[ui.tool.type];
-    const want = d.terrain === 'meadow' ? T.MEADOW : d.terrain === 'rock' ? T.ROCK : d.terrain === 'iron' ? T.IRON : -1;
+    const want = d.terrain === 'meadow' ? -2 : d.terrain === 'rock' ? T.ROCK : d.terrain === 'iron' ? T.IRON : -1;
     if (want >= 0) {
       ctx.fillStyle = want === T.MEADOW ? 'rgba(140,255,90,0.22)' : want === T.ROCK ? 'rgba(255,255,255,0.22)' : 'rgba(255,140,80,0.28)';
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
