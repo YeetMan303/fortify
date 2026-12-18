@@ -550,10 +550,45 @@ function drawSoldier(g, sx, sy, o) {
   g.save(); g.translate(sx, sy); g.scale(LF_FIG, LF_FIG); lfSoldier(g, 0, 0, o); g.restore();
 }
 function lfSoldier(g, sx, sy, o) {
-  const archer = o.kind === 'archer';
-  const P = lfFigure(g, sx, sy, { tunic: archer ? '#8a7a58' : '#7c7e80', skin: o.skin, hair: o.hair, t: o.t, face: o.face, moving: o.moving,
-    anim: 'idle', noHair: true, armBusy: true, hose: archer ? '#4e4434' : '#55575a', hoseD: archer ? '#302a20' : '#35373a' });
+  const archer = o.kind === 'archer', sword = o.kind === 'sword', guard = o.kind === 'guard';
+  const tunic = archer ? '#8a7a58' : guard ? '#2f4e86' : sword ? '#6a6e72' : '#7c7e80';
+  const P = lfFigure(g, sx, sy, { tunic, skin: o.skin, hair: o.hair, t: o.t, face: o.face, moving: o.moving,
+    anim: 'idle', noHair: true, armBusy: true, hose: archer ? '#4e4434' : guard ? '#3a3226' : '#55575a', hoseD: archer ? '#302a20' : guard ? '#241e16' : '#35373a' });
   const { f, hx, hy, sh, hip } = P;
+  if (guard) {
+    // blue coat with a gold badge, felt hat with a brim, a lantern at the belt and a halberd
+    g.fillStyle = '#e8c860'; g.beginPath(); g.arc(sx - 0.2 * f, sh + 1.8, 0.75, 0, 7); g.fill();
+    g.fillStyle = '#4a3622'; g.fillRect(sx - 1.9, hip - 0.5, 3.8, 0.6);
+    g.fillStyle = '#3a2a1c'; g.beginPath(); g.ellipse(hx, hy - P.hr + 0.5, P.hr + 1.3, 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = '#4a3828'; g.beginPath(); g.arc(hx, hy - P.hr + 0.4, P.hr * 0.8, Math.PI, 0); g.fill();
+    g.fillStyle = '#b8302a'; g.fillRect(hx - 0.3 * f, hy - P.hr - 0.6, 0.8, 0.8);
+    const t = o.t || 0, ax = hx + 1.6 * f, ay = sh + 0.8, x = hx + 2.1 * f, sway = o.moving ? Math.sin(t * 9) * 0.4 : 0;
+    g.strokeStyle = lfCloth(tunic).base; g.lineWidth = 1.1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(x, ay + 1.6); g.stroke();
+    g.strokeStyle = '#5e4630'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, sy - 0.5); g.lineTo(x + sway, hy - 7); g.stroke();
+    g.fillStyle = '#b0b3b6'; g.beginPath(); g.moveTo(x + sway, hy - 10); g.lineTo(x + sway + 0.7, hy - 7); g.lineTo(x + sway - 0.7, hy - 7); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(x + sway, hy - 7.6); g.lineTo(x + sway - 2.2 * f, hy - 8.4); g.lineTo(x + sway - 2.2 * f, hy - 5.6); g.lineTo(x + sway, hy - 6.2); g.closePath(); g.fill();
+    const lx = sx - 1.8 * f, ly = hip + 0.3; g.fillStyle = '#2a2420'; g.fillRect(lx - 0.8, ly, 1.6, 2); g.fillStyle = '#ffd070'; g.fillRect(lx - 0.5, ly + 0.3, 1, 1.3);
+    return;
+  }
+  if (sword) {
+    // mail coat, red surcoat with a white cross, great helm, sword and round shield
+    g.fillStyle = '#9a2a24'; g.fillRect(sx - 1.7, sh + 0.3, 3.4, hip - sh + 2.2);
+    g.fillStyle = '#6e1e1a'; g.fillRect(sx + 0.3, sh + 0.3, 1.4, hip - sh + 2.2);
+    g.fillStyle = '#e8e0d0'; g.fillRect(sx - 0.35, sh + 0.6, 0.7, hip - sh + 1.4); g.fillRect(sx - 1.4, sh + 1.8, 2.8, 0.7);
+    g.fillStyle = '#4a3a2a'; g.fillRect(sx - 1.8, hip - 0.3, 3.6, 0.5);
+    g.fillStyle = '#9aa0a6'; g.fillRect(hx - P.hr - 0.15, hy - P.hr - 0.4, (P.hr + 0.15) * 2, P.hr * 2 + 0.6);
+    g.fillStyle = '#6a7076'; g.fillRect(hx + 0.2, hy - P.hr - 0.4, P.hr - 0.05, P.hr * 2 + 0.6);
+    g.fillStyle = '#1e1a18'; g.fillRect(hx - P.hr + 0.1, hy - 0.5, P.hr * 2 - 0.2, 0.45); g.fillRect(hx - 0.15 + 0.6 * f, hy - 0.5, 0.3, 1.5);
+    const t = o.t || 0, ax = hx + 1.6 * f, ay = sh + 0.8, sw = o.moving ? Math.sin(t * 9) * 0.3 : 0;
+    g.strokeStyle = lfCloth(tunic).base; g.lineWidth = 1.1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + 0.6 * f, ay + 2.2); g.stroke();
+    g.strokeStyle = '#d8dce0'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(ax + 0.6 * f, ay + 2.2); g.lineTo(ax + (2.6 + sw) * f, ay - 4.6); g.stroke();
+    g.strokeStyle = '#b08a3a'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(ax - 0.3 * f, ay + 1.6); g.lineTo(ax + 1.5 * f, ay + 2.4); g.stroke();
+    const kx = hx - 2.1 * f, ky = sh + 2.6;
+    g.fillStyle = '#7a5634'; g.beginPath(); g.arc(kx, ky, 2.5, 0, 7); g.fill();
+    g.fillStyle = '#d8b04a'; g.beginPath(); g.arc(kx, ky, 2.5, 0, 7); g.lineWidth = 0.5; g.strokeStyle = '#b08a3a'; g.stroke();
+    g.fillStyle = '#c8ccd0'; g.beginPath(); g.arc(kx, ky, 0.8, 0, 7); g.fill();
+    return;
+  }
   if (!archer) {
     // red-and-white tabard over mail
     g.fillStyle = '#d8d0bc'; g.fillRect(sx - 1.6, sh + 0.3, 3.2, hip - sh + 1.8);

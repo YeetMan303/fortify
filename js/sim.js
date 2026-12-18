@@ -186,7 +186,7 @@ function releaseResv(w) {
   w.resv = [];
 }
 function cancelPlan(w) { releaseResv(w); releaseHaul(w); w.tasks = []; w.path = []; w.moving = false; w.anim = 'idle'; }
-const TRADES = { woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
+const TRADES = { poleturner: 'Pole Turner', fletcher: 'Fletcher', blacksmith: 'Blacksmith', woodcutter: 'Woodcutter', quarry: 'Stonecutter', ironmine: 'Miner', orchard: 'Apple Farmer', dairy: 'Dairy Farmer', wheatfarm: 'Wheat Farmer', hopfarm: 'Hop Farmer', mill: 'Miller', bakery: 'Baker', brewery: 'Brewer', inn: 'Innkeeper', chapel: 'Priest', church: 'Priest', cathedral: 'Priest', guardpost: 'Watchman', lodge: 'Mason', market: 'Trader' };
 function assign(w, b) {
   cancelPlan(w); w.job = b.id; b.workers.push(w.id);
   // he walks over from the fire in his own clothes and changes into his work garb on arrival
@@ -958,7 +958,9 @@ function upgradeKeep() {
 }
 
 // ================= Soldiers =================
-function soldierCap() { let c = 0; for (const b of SIM.buildings) if (b.progress >= 1 && BUILDINGS[b.type].barracks) c += BUILDINGS[b.type].barracks; return c; }
+// barracks house the army; guardhouses house the town guard
+function soldierCap(at) { const key = at === 'guardhouse' ? 'guards' : 'barracks'; let c = 0; for (const b of SIM.buildings) if (b.progress >= 1 && BUILDINGS[b.type][key]) c += BUILDINGS[b.type][key]; return c; }
+function soldierCount(at) { return SIM.soldiers.filter(s => (SOLDIER_TYPES[s.kind].at === 'guardhouse') === (at === 'guardhouse')).length; }
 function makeSoldier(kind, x, y) {
   const s = { id: SIM.nextId++, kind, x, y, z: 0, L: 0, path: [], order: null, face: 1, t: rand() * 10, moving: false, waitT: 0,
     skin: pick(SKIN), hair: pick(['#3a2614', '#5a3a1e', '#8a6a3a', '#2a1e14']) };
@@ -967,19 +969,28 @@ function makeSoldier(kind, x, y) {
 }
 function barracksRally(b) { return [b.x + 2, b.y + 4]; }
 function recruitSoldier(kind, bk) {
-  const T0 = SOLDIER_TYPES[kind];
-  if (!bk) bk = SIM.buildings.find(b => b.type === 'barracks' && b.progress >= 1);
-  if (!bk) return 'Build a barracks first.';
-  if (SIM.soldiers.length >= soldierCap()) return 'Your barracks are full. Build another.';
+  const T0 = SOLDIER_TYPES[kind], at = T0.at || 'barracks', creative = SIM.settings.creative;
+  if (!bk || bk.type !== at) bk = SIM.buildings.find(b => b.type === at && b.progress >= 1);
+  if (!bk) return at === 'guardhouse' ? 'Build a guardhouse first.' : 'Build a barracks first.';
+  if (!creative && soldierCount(at) >= soldierCap(at)) return at === 'guardhouse' ? 'The guardhouse is full. Build another.' : 'Your barracks are full. Build another.';
   const idle = SIM.workers.filter(w => !w.job && !w.leaving && !w.carry && !w.mason);
-  if (!idle.length) return 'No idle villager is free to take up arms.';
-  if (!canAfford(T0.cost)) return 'Not enough ' + Object.keys(T0.cost).map(r => r === 'gold' ? 'gold' : RES[r].name.toLowerCase()).join(' and ') + '.';
+  if (!idle.length && !creative) return 'No idle villager is free to take up arms.';
+  const lack = Object.keys(T0.cost).filter(r => stockAvail(r) < T0.cost[r]);
+  if (lack.length) return 'Not enough ' + lack.map(r => r === 'gold' ? 'gold' : RES[r].name.toLowerCase()).join(' and ') + (lack.some(r => RES[r] && RES[r].weapon) ? ' in the armoury.' : '.');
   spend(T0.cost);
-  idle.sort((a, b) => dist(a.x, a.y, bk.x, bk.y) - dist(b.x, b.y, bk.x, bk.y));
-  const w = idle[0];
-  cancelPlan(w); SIM.workers.splice(SIM.workers.indexOf(w), 1);
-  const s = makeSoldier(kind, w.x, w.y); s.skin = w.skin; s.hair = w.hair;
+  let s;
   const [rx, ry] = barracksRally(bk);
+  if (idle.length) {
+    idle.sort((a, b) => dist(a.x, a.y, bk.x, bk.y) - dist(b.x, b.y, bk.x, bk.y));
+    const w = idle[0];
+    cancelPlan(w); SIM.workers.splice(SIM.workers.indexOf(w), 1);
+    s = makeSoldier(kind, w.x, w.y); s.skin = w.skin; s.hair = w.hair;
+  } else {
+    // creative mode: a fresh recruit marches out of the door
+    const t = nearestGround(rx, ry) || [rx, ry];
+    s = makeSoldier(kind, t[0] + 0.5, t[1] + 0.5);
+  }
+  if (kind === 'guard') { s.order = { t: 'beat', home: bk.id }; s.waitT = 99; sound('chime'); return null; }
   orderMove([s], rx, ry, 0, true);
   sound('chime');
   return null;
@@ -1124,6 +1135,7 @@ function updateSoldier(s, dt) {
   }
   s.moving = false;
   const o = s.order;
+  if (o && o.t === 'beat') { guardBeat(s, o, dt); return; }
   if (o && o.t === 'patrol') {
     s.waitT += dt;
     if (s.waitT > 1.6) {
@@ -1139,6 +1151,19 @@ function updateSoldier(s, dt) {
   }
 }
 
+// the town guard walks the streets: from house to market to well, never far from home
+function guardBeat(s, o, dt) {
+  s.waitT += dt;
+  if (s.waitT < 2.5 + (s.id % 4)) { if (s.waitT > 1.2 && s.waitT < 1.3) s.face = -s.face; return; }
+  s.waitT = 0;
+  const home = SIM.bmap.get(o.home) || SIM.keep;
+  const spots = SIM.buildings.filter(b => b.progress >= 1 && !BUILDINGS[b.type].rampart && !BUILDINGS[b.type].line && b.type !== 'path' && dist(b.x, b.y, home.x, home.y) < 55);
+  for (let k = 0; k < 6 && spots.length; k++) {
+    const b = pick(spots), d = BUILDINGS[b.type];
+    const t = nearestGround(b.x + Math.floor(d.w / 2), b.y + d.h) || null;
+    if (t && dist(t[0], t[1], s.x, s.y) > 4 && pathSoldier(s, t[0], t[1], 0)) return;
+  }
+}
 // materials a builder was carrying go back on the site's list when saving
 function savedOwed(b) {
   const o = Object.assign({}, b.owed || {});

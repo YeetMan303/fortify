@@ -131,15 +131,16 @@ function openSoldierInfo() { UI.selected = null; UI.selWorker = null; UI.selKing
 function soldierPanel() {
   const g = SIM.soldiers.filter(s => UI.selSoldiers.has(s.id));
   if (!g.length) return null;
-  const sp = g.filter(s => s.kind === 'spear').length, ar = g.length - sp;
   const onWall = g.filter(s => s.L).length, patrolling = g.filter(s => s.order && s.order.t === 'patrol').length, moving = g.filter(s => s.moving).length;
-  const status = UI.patrolPending ? 'Right-click where they should patrol to.' : moving ? 'Marching to their post' : patrolling ? 'On patrol' : onWall ? 'Standing watch on the battlements' : 'Holding position';
+  const beat = g.filter(s => s.order && s.order.t === 'beat').length, guards = g.filter(s => s.kind === 'guard').length;
+  const status = UI.patrolPending ? 'Right-click where they should patrol to.' : beat ? 'Walking the streets, keeping the peace' : moving ? 'Marching to their post' : patrolling ? 'On patrol' : onWall ? 'Standing watch on the battlements' : 'Holding position';
+  const rows = Object.keys(SOLDIER_TYPES).map(k => [SOLDIER_TYPES[k].name, g.filter(s => s.kind === k).length]).filter(r => r[1]).map(([n, c]) => `<div class="ip-row"><span>${n}</span><span>${c}</span></div>`).join('');
   return `<div class="ip-head"><img src="${soldierIcon()}"><div><div class="sub">Garrison</div><h3>${g.length === 1 ? SOLDIER_TYPES[g[0].kind].name : g.length + ' soldiers'}</h3></div><button class="ip-x" data-act="close">✕</button></div>
     <div class="ip-body"><div class="ip-status">${status}</div>
-    <div class="ip-row"><span>Spearmen</span><span>${sp}</span></div><div class="ip-row"><span>Archers</span><span>${ar}</span></div>
+    ${rows}
     <div class="ip-row"><span>On the walls</span><span>${onWall}</span></div>
     <div class="ip-desc"><kbd>Right-click</kbd> the ground or a wall to send them. Walls need stairs or a gatehouse to climb.</div>
-    <div class="ip-btns"><button data-act="walls">Man the walls</button><button data-act="patrol" class="${UI.patrolPending ? 'on' : ''}">Patrol</button><button data-act="hold">Hold</button><button data-act="tobarracks">To barracks</button><button data-act="dismiss" class="danger">Disband</button></div></div>`;
+    <div class="ip-btns"><button data-act="walls">Man the walls</button><button data-act="patrol" class="${UI.patrolPending ? 'on' : ''}">Patrol</button><button data-act="hold">Hold</button>${guards ? '<button data-act="beat">Walk the streets</button>' : ''}<button data-act="tobarracks">To barracks</button><button data-act="dismiss" class="danger">Disband</button></div></div>`;
 }
 function soldierIcon() {
   if (ART.icons._soldier) return ART.icons._soldier;
@@ -206,11 +207,14 @@ function renderInfo() {
   }
   if (d.housing && b.progress >= 1) parts.push(householdRows(b));
   else if (d.housing) parts.push(`<div class="ip-row"><span>Houses</span><span>${d.housing} villagers</span></div>`);
-  if (d.barracks && b.progress >= 1) {
-    parts.push(`<div class="ip-row"><span>Garrison</span>${bar(SIM.soldiers.length / Math.max(1, soldierCap()))}<span>${SIM.soldiers.length}/${soldierCap()}</span></div>`);
-    const idle = SIM.workers.filter(w => !w.job && !w.leaving).length;
-    for (const k in SOLDIER_TYPES) { const T0 = SOLDIER_TYPES[k]; parts.push(`<div class="recruit"><div><b>${T0.name}</b><div class="ip-desc">${T0.desc} Pay ${T0.upkeep} gold a month.</div></div><button data-act="recruit-${k}" ${idle ? '' : 'disabled'}>Train ${costHtml(T0.cost, true)}</button></div>`); }
+  if ((d.barracks || d.guards) && b.progress >= 1) {
+    const at = d.guards ? 'guardhouse' : 'barracks', n = soldierCount(at), cap = soldierCap(at), cr = SIM.settings.creative;
+    parts.push(`<div class="ip-row"><span>${d.guards ? 'Town guard' : 'Garrison'}</span>${bar(n / Math.max(1, cap))}<span>${n}/${cap}</span></div>`);
+    if (!cr) parts.push(`<div class="ip-row"><span>Armoury</span><span>${WEAPONS.map(r => `${RI(r)} ${Math.floor(stockTotal(r))}`).join(' &nbsp; ')}</span></div>`);
+    const idle = cr ? 1 : SIM.workers.filter(w => !w.job && !w.leaving).length;
+    for (const k in SOLDIER_TYPES) { const T0 = SOLDIER_TYPES[k]; if ((T0.at || 'barracks') !== at) continue; parts.push(`<div class="recruit"><div><b>${T0.name}</b><div class="ip-desc">${T0.desc} Pay ${T0.upkeep} gold a month.</div></div><button data-act="recruit-${k}" ${idle ? '' : 'disabled'}>Train ${costHtml(T0.cost, true)}</button></div>`); }
     if (!idle) parts.push(`<div class="ip-desc">Needs an idle villager to train.</div>`);
+    if (!cr && !storagesOf('armoury').length) parts.push(`<div class="ip-desc">Weapons are made at the Pole Turner's, Fletcher's and Blacksmith, then kept in an <b>Armoury</b>. Build one first.</div>`);
   }
   if (b.type === 'keep') {
     const kt = KEEP_TIERS[b.tier || 0], nx = KEEP_TIERS[(b.tier || 0) + 1];
@@ -255,6 +259,7 @@ function infoAction(act) {
     case 'patrol': UI.patrolPending = !UI.patrolPending; break;
     case 'kinghome': kingReturn(); break;
     case 'hold': for (const s of group) { s.path = []; s.order = { t: 'hold' }; } break;
+    case 'beat': for (const s of group) if (s.kind === 'guard') { const gh = SIM.buildings.find(q => q.type === 'guardhouse' && q.progress >= 1); s.order = { t: 'beat', home: gh ? gh.id : SIM.keep.id }; s.waitT = 99; } break;
     case 'tobarracks': { const bk = SIM.buildings.find(q => q.type === 'barracks' && q.progress >= 1); if (bk) { const [rx, ry] = barracksRally(bk); orderMove(group, rx, ry, 0); } else toast('You have no barracks.', 'warn'); break; }
     case 'dismiss': for (const s of group) dismissSoldier(s, true); closeInfo(); toast('The soldiers return to village life.', 'good'); return;
     case 'close': closeInfo(); break;
@@ -352,7 +357,8 @@ function storesHtml() {
   const rows = (kind) => Object.keys(RES).filter(r => RES[r].store === kind).map(r => `<tr><td>${RI(r)}${RES[r].name}</td><td><b>${Math.floor(stockTotal(r))}</b></td><td style="color:#6a5030">${Math.floor(stockTotal(r) - stockAvail(r)) > 0 ? Math.floor(stockTotal(r) - stockAvail(r)) + ' reserved' : ''}</td></tr>`).join('');
   const cap = (kind) => { const s = storagesOf(kind); const used = s.reduce((a, b) => a + usedSpace(b), 0), c = s.reduce((a, b) => a + BUILDINGS[b.type].storage.cap, 0); return `${Math.floor(used)} / ${c}`; };
   const fm = foodMonths();
-  return `<div class="cols"><div class="sec"><h3>Stockpiles (${cap('stockpile')})</h3><table class="tbl">${rows('stockpile')}</table></div>
+  return `<div class="cols"><div class="sec"><h3>Stockpiles (${cap('stockpile')})</h3><table class="tbl">${rows('stockpile')}</table>
+    <h3>Armouries (${cap('armoury')})</h3><table class="tbl">${rows('armoury')}</table></div>
     <div class="sec"><h3>Granaries (${cap('granary')})</h3><table class="tbl">${rows('granary')}</table>
     <p style="font-size:14px">Food lasts <b>${fm === Infinity ? '—' : fm.toFixed(1) + ' months'}</b> at ${POLICY.ration[SIM.policy.ration].name.toLowerCase()} rations for ${population()} villagers.</p>
     <p style="font-size:13px;color:#4a3420">Workers carry every good by hand. A workplace far from storage produces less; build stockpiles and granaries near your industry and farms.</p></div></div>`;
@@ -386,7 +392,7 @@ function menuHtml() {
 function helpHtml() {
   return `<div class="help cols"><div>
   <h3>Your aim</h3>
-  <p>Grow a small keep into a thriving fortified town. There are no enemies and no time limit: your challenge is to keep your people fed, housed and content while you raise walls and towers.</p>
+  <p>Grow a small keep into a thriving fortified town. There is no time limit, and only small dangers: wolves from the woods and the odd thief. Your challenge is to keep your people fed, housed and content while you raise walls and towers.</p>
   <h3>Getting started</h3>
   <ol>
     <li>Build a few <b>Hovels</b> (Settlement) so newcomers have somewhere to live.</li>

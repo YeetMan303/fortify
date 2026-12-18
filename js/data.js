@@ -15,7 +15,11 @@ const RES = {
   apples: { name: 'Apples', store: 'granary', food: true, buy: 8,  sell: 4 },
   cheese: { name: 'Cheese', store: 'granary', food: true, buy: 10, sell: 5 },
   bread:  { name: 'Bread',  store: 'granary', food: true, buy: 9,  sell: 4 },
+  spears: { name: 'Spears', store: 'armoury', weapon: true, buy: 30, sell: 14 },
+  bows:   { name: 'Bows',   store: 'armoury', weapon: true, buy: 40, sell: 18 },
+  swords: { name: 'Swords', store: 'armoury', weapon: true, buy: 70, sell: 32 },
 };
+const WEAPONS = ['spears', 'bows', 'swords'];
 const FOODS = ['apples', 'cheese', 'bread'];
 const MATERIALS = ['wood', 'stone', 'iron'];
 
@@ -52,6 +56,7 @@ const CATEGORIES = [
   { id: 'farm',     name: 'Farms' },
   { id: 'food',     name: 'Food & Drink' },
   { id: 'faith',    name: 'Faith' },
+  { id: 'military', name: 'Military' },
   { id: 'rule',     name: 'Rule' },
 ];
 
@@ -68,7 +73,17 @@ const BUILDINGS = {
   gatehouse: { name: 'Gatehouse', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 20 }, walkable: true, buildTime: 12, fort: 4, rampart: true, desc: 'Fortified stone gate. Villagers pass beneath; soldiers climb inside it to the battlements.' },
   tower: { name: 'Square Tower', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 24 }, buildTime: 14, fort: 4, rampart: true, desc: 'Tall stone tower joined to the wall-walk. A lookout post for your soldiers.' },
   roundtower: { name: 'Round Tower', cat: 'castle', w: 4, h: 4, aw: 2, ah: 2, cost: { stone: 32 }, buildTime: 16, fort: 5, rampart: true, desc: 'Strong round tower with a crenellated crown, joined to the wall-walk.' },
-  barracks: { name: 'Barracks', cat: 'castle', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20, stone: 25 }, buildTime: 14, fort: 2, desc: 'Trains idle villagers into spearmen and archers you can command. Houses up to 16 soldiers.', barracks: 16, smoke: true },
+
+  // ---- Military ----
+  barracks: { name: 'Barracks', cat: 'military', w: 4, h: 4, aw: 3, ah: 3, cost: { wood: 20, stone: 25 }, buildTime: 14, fort: 2, desc: 'Trains idle villagers into soldiers you can command, using weapons from the armoury. Houses up to 16 soldiers.', barracks: 16, smoke: true },
+  armoury: { name: 'Armoury', cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10, stone: 10 }, storage: { kind: 'armoury', cap: 240 }, buildTime: 8, desc: 'Stores spears, bows and swords until the barracks hands them out.' },
+  poleturner: { name: "Pole Turner's", cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 12 }, workers: 1, buildTime: 7,
+               job: { kind: 'process', in: 'wood', inAmt: 2, out: 'spears', amt: 1, work: 9 }, desc: 'Turns wood into spears for spearmen and the town guard.' },
+  fletcher: { name: "Fletcher's", cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 12 }, workers: 1, buildTime: 7,
+               job: { kind: 'process', in: 'wood', inAmt: 2, out: 'bows', amt: 1, work: 11 }, desc: 'Carves wood into bows for archers.' },
+  blacksmith: { name: 'Blacksmith', cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10, stone: 8 }, workers: 1, buildTime: 9, smoke: true,
+               job: { kind: 'process', in: 'iron', inAmt: 1, out: 'swords', amt: 1, work: 13 }, desc: 'Forges iron into swords for men-at-arms.' },
+  guardhouse: { name: 'Guardhouse', cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 10, stone: 12 }, buildTime: 9, guards: 6, fort: 1, smoke: true, desc: 'Home of the town guard: up to 6 constables who walk the streets, catch thieves and chase off wolves on their own.' },
 
   // ---- Settlement ----
   hovel: { name: 'Hovel', cat: 'town', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 6 }, housing: 8, buildTime: 6, desc: 'Thatched timber home for 8 villagers.', smoke: true },
@@ -124,7 +139,7 @@ const BUILDINGS = {
   maypole: { name: 'Maypole', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 8, gold: 50 }, buildTime: 4, amenity: 10, leisure: true, desc: 'Ribbons and dancing. +Happiness.', good: true },
   stocks: { name: 'Stocks', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { wood: 6, gold: 30 }, buildTime: 4, fear: 6, desc: 'A symbol of harsh justice. +Fear (faster work, less loyalty).', bad: true },
   effigy: { name: 'Stern Monument', cat: 'rule', w: 2, h: 2, aw: 1, ah: 1, cost: { stone: 10, gold: 60 }, buildTime: 6, fear: 10, desc: "A glowering likeness of the lord. +Fear.", bad: true },
-  guardpost: { name: 'Watch Post', cat: 'rule', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 15, gold: 40 }, workers: 1, buildTime: 7,
+  guardpost: { name: 'Watch Post', cat: 'military', w: 3, h: 3, aw: 2, ah: 2, cost: { wood: 15, gold: 40 }, workers: 1, buildTime: 7,
                job: { kind: 'guard' }, fear: 4, safety: 30, desc: 'A watchman patrols the streets. +Safety, a little fear.' },
 };
 
@@ -136,16 +151,19 @@ const KEEP_TIERS = [
   { name: 'Great Keep', fort: 10, housing: 20, prestige: 4, masons: 3, cost: { stone: 120, wood: 40, gold: 500 }, desc: 'Adds a great hall wing and a second tower. +Housing, +Safety, +Loyalty.' },
   { name: 'Royal Castle', fort: 16, housing: 30, prestige: 10, masons: 4, cost: { stone: 260, iron: 20, gold: 1400 }, desc: 'A towering royal donjon with gilded spires. The pride of the realm.' },
 ];
+// each soldier is trained from an idle villager and takes one weapon from the armoury
 const SOLDIER_TYPES = {
-  spear:  { name: 'Spearman', cost: { gold: 25 }, upkeep: 1, safety: 7, desc: 'Steady guards with spear and shield.' },
-  archer: { name: 'Archer', cost: { gold: 40, wood: 5 }, upkeep: 1.5, safety: 9, desc: 'Watchful bowmen, best placed on walls and towers.' },
+  spear:  { name: 'Spearman', at: 'barracks', cost: { gold: 10, spears: 1 }, upkeep: 1, safety: 7, desc: 'Steady troops with spear and shield.' },
+  archer: { name: 'Archer', at: 'barracks', cost: { gold: 15, bows: 1 }, upkeep: 1.5, safety: 9, desc: 'Bowmen who shoot from afar, best placed on walls and towers.' },
+  sword:  { name: 'Man-at-Arms', at: 'barracks', cost: { gold: 30, swords: 1 }, upkeep: 2.5, safety: 14, desc: 'Armoured swordsmen. Hard to bring down and hit hard.' },
+  guard:  { name: 'Town Guard', at: 'guardhouse', cost: { gold: 10, spears: 1 }, upkeep: 1, safety: 10, desc: 'Constables who patrol the town by themselves and deal with trouble.' },
 };
 
 const JOB_COLORS = {
   idle: '#8a7a5c', woodcutter: '#4f6b2e', quarry: '#7d7a72', ironmine: '#7a3f2e',
   orchard: '#9a4a3a', dairy: '#d9d2bf', wheatfarm: '#c49a3a', hopfarm: '#5e8a3a',
   mill: '#e2dccb', bakery: '#efe7d2', brewery: '#8a5a2e', inn: '#7a2e2e',
-  lodge: '#a8713e', mason: '#a8713e', chapel: '#2e2a35', church: '#2e2a35', cathedral: '#5a2e6b', guardpost: '#3a4f7a',
+  lodge: '#a8713e', mason: '#a8713e', chapel: '#2e2a35', church: '#2e2a35', cathedral: '#5a2e6b', guardpost: '#3a4f7a', poleturner: '#7a5a3a', fletcher: '#4f6b3e', blacksmith: '#3e3a38',
 };
 
 const EVENTS = [

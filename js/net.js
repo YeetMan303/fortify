@@ -95,7 +95,7 @@ function workerTunic(w) {
 function snapshotUnits() {
   const r = (v) => Math.round(v * 20) / 20, out = [];
   for (const w of SIM.workers) if (!w.leaving) out.push([w.id, r(w.x), r(w.y), 0, 0, workerTunic(w), w.skin, w.hair, w.female ? 1 : 0, w.moving ? 1 : 0, w.anim === 'warm' ? 2 : w.anim === 'sit' ? 3 : w.anim === 'hammer' ? 4 : 0, w.carry && w.carry.res ? w.carry.res : 0]);
-  for (const s of SIM.soldiers) out.push([s.id, r(s.x), r(s.y), Math.round(s.z || 0), s.kind === 'archer' ? 2 : 1, 0, s.skin, s.hair, 0, s.moving ? 1 : 0, 0, 0]);
+  for (const s of SIM.soldiers) out.push([s.id, r(s.x), r(s.y), Math.round(s.z || 0), ({ spear: 1, archer: 2, sword: 4, guard: 5 })[s.kind] || 1, 0, s.skin, s.hair, 0, s.moving ? 1 : 0, 0, 0]);
   if (SIM.king && SIM.keep) { const p = kingPos(); out.push([-1, r(p[0]), r(p[1]), Math.round(p[2]), 3, 0, 0, 0, 0, SIM.king.moving ? 1 : 0, 0, 0]); }
   return out;
 }
@@ -261,7 +261,7 @@ function drawNetItem(g, it) {
   if (it.nu) {
     const u = it.nu, p = proj(u.dx, u.dy, u.dz), f = viewFace(u, p[0]);
     if (u.k === 3) { drawKing(g, p[0], p[1], { face: f, t: u.t, moving: u.moving }); return; }
-    if (u.k) { drawSoldier(g, p[0], p[1], { kind: u.k === 2 ? 'archer' : 'spear', face: f, t: u.t, moving: u.moving, skin: u.skin, hair: u.hair, L: u.dz ? 1 : 0 }); return; }
+    if (u.k) { drawSoldier(g, p[0], p[1], { kind: ({ 2: 'archer', 4: 'sword', 5: 'guard' })[u.k] || 'spear', face: f, t: u.t, moving: u.moving, skin: u.skin, hair: u.hair, L: u.dz ? 1 : 0 }); return; }
     drawPerson(g, p[0], p[1], { id: u.id + 77777, tunic: u.tu, skin: u.skin, hair: u.hair, female: u.female, t: u.t, face: f, moving: u.moving, anim: u.moving ? 'walk' : u.an === 4 ? 'hammer' : 'idle', warm: u.an === 2, sit: u.an === 3, carry: u.carry || null });
     return;
   }

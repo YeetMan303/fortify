@@ -10,6 +10,8 @@ const ENEMY = {
 };
 const FIGHT = {
   spear: { aggro: 9, dmg: 22, rate: 1.0, range: 1.15 },
+  sword: { aggro: 9, dmg: 34, rate: 1.0, range: 1.15 },
+  guard: { aggro: 14, dmg: 18, rate: 1.0, range: 1.15 },
   archer: { aggro: 13, dmg: 15, rate: 1.6, range: 13, ranged: true },
   king: { aggro: 7, dmg: 30, rate: 0.9, range: 1.15 },
 };
@@ -56,6 +58,7 @@ function nearestEnemy(x, y, r, onlyKind) {
 }
 function hurt(p, dmg, by) {
   if (p.hp === undefined) p.hp = 100;
+  if (p.kind === 'sword') dmg *= 0.5; // mail and plate
   p.hp -= dmg; p.hurtT = SIM.t;
   emit('blood', proj(p.x, p.y, (p.z || 0) + 8)[0], proj(p.x, p.y, (p.z || 0) + 8)[1], 3);
   if (p.hp > 0) return;
@@ -206,7 +209,7 @@ function defenders(dt) {
     const F = FIGHT[s.kind] || FIGHT.spear;
     s.atkT = Math.max(0, (s.atkT || 0) - dt);
     let e = s.engage ? SIM.enemies.find(q => q.id === s.engage && !q.dead && q.hp > 0) : null;
-    if (!e) { s.engage = null; if (s.path.length && !s.chasing) continue; e = nearestEnemy(s.x, s.y, F.aggro); if (!e) { s.chasing = false; continue; } if (!F.ranged && s.L) continue; }
+    if (!e) { s.engage = null; if (s.path.length && !s.chasing && !(s.order && s.order.t === 'beat')) continue; e = nearestEnemy(s.x, s.y, F.aggro); if (!e) { s.chasing = false; continue; } if (!F.ranged && s.L) continue; }
     const d = dist(s.x, s.y, e.x, e.y);
     if (F.ranged) {
       if (d > F.range) { if (s.engage && !s.path.length) { pathSoldier(s, Math.floor(e.x), Math.floor(e.y), 0); s.chasing = true; } continue; }
